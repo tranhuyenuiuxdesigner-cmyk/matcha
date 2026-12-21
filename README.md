@@ -28,7 +28,7 @@ Portrait layouts come from the Figma frames *Matcha Lover – 768 / 425 / 375 / 
 
 ## Sharing
 
-The whole order — drink, topping, every gem, the note — is packed into the link (`#cup-…`, base32), so nothing is stored and the friend doesn't need to sign in. Links point to the claude.ai artifact when the page runs there, otherwise to the page's own address.
+The whole order — drink, topping, every gem, the note — is packed into the link (`#cup-…`, base32), so nothing is stored and the friend doesn't need to sign in. Links point to the claude.ai artifact when the page runs there, otherwise to the page's own address (e.g. the Vercel site).
 
 ## Sound
 
