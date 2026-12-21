@@ -530,6 +530,13 @@
   .stage.port .tip-top, .stage:not(.port) ~ .foot .tip { display: none; }
   @media (prefers-reduced-motion: reduce) { .tip { transition: none; } }
 </style>
+<!-- Vercel Web Analytics: only on the Vercel site, not inside Claude -->
+<script>
+  if (/\.vercel\.app$/.test(location.hostname)) {
+    window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+    var vs = document.createElement('script'); vs.defer = true; vs.src = '/_vercel/insights/script.js'; document.head.appendChild(vs);
+  }
+</script>
 </head>
 <body>
 <div id="cover" aria-hidden="true"></div>
