@@ -1,0 +1,1718 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Matcha Lover</title>
+<meta name="claude:search" content="A scrapbook-style matcha cup maker that fits desktop, tablet and phone screens: pick a drink and a topping, stick rhinestones on the cup, then ring the call bell to serve it with a handwritten note on a café receipt and send it to a friend. Pastel pink lace, felt and washi tape, like a cute café game.">
+<script>if (location.hash === '#enter' && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('entering');</script>
+<style>
+  /* Matcha Lover — step "Choose your matcha" (Figma Desktop 27).
+     Wide screens: the 1440×1024 artboard scaled to fit, anchored to the top; the lace border repeats to any width.
+     Tall screens (phones, tablets held upright): a 600×1200 layout — cup on top, one step panel at a time
+     below it (matcha / topping / bedazzle), picked with the tabs at the bottom. Each group of the desktop
+     artboard is wrapped in a .rg layer that the portrait layout moves and scales as one piece.
+     Pick a drink in the notebook: the pink gingham frame slides to it, the big cup swaps,
+     and the taped note answers. Soft idle motion; reduced-motion respected. */
+  @font-face { font-family: "Beth Ellen"; src: url("assets/beth-ellen.woff2") format("woff2"); font-display: block; }
+  @font-face { font-family: "Gamja Flower"; src: url("assets/gamja-flower.woff2") format("woff2"); font-display: swap; }
+  @font-face { font-family: "Courier Prime"; src: url("assets/courier-prime-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+  @font-face { font-family: "Courier Prime"; src: url("assets/courier-prime-700.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+
+  :root { --pink: #e87e92; --ink: #470000; --soft: cubic-bezier(.25,1.4,.45,1); }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; }
+  html { background: #fbf6ee; }
+  body { background: url("assets/brew/bgB.webp") center / cover, url("assets/brew/bgA.webp") center / cover, #fbf6ee; -webkit-font-smoothing: antialiased; }
+
+  .stage {
+    --e: 0px; --p: var(--e);
+    position: absolute; left: 50%; top: 0;
+    width: calc(1440px + var(--e)); height: 1024px;
+    transform-origin: 50% 0;
+    transform: translateX(-50%) scale(var(--s, 1));
+    overflow: hidden;
+  }
+  .frame { position: absolute; top: 0; left: 50%; width: 1440px; height: 1024px; margin-left: -720px; }
+  /* layers: on wide screens they are plain 1440×1024 sheets that change nothing; the portrait layout moves them */
+  .rg { position: absolute; left: 0; top: 0; width: 1440px; height: 1024px; pointer-events: none; transform-origin: 0 0; }
+  .rg > * { pointer-events: auto; }
+  .abs { position: absolute; }
+  .fill { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+  .ctr { display: flex; align-items: center; justify-content: center; }
+  .ctr > * { flex: none; position: relative; }
+  .hand { font-family: "Gamja Flower", cursive; color: var(--ink); white-space: nowrap; line-height: normal; }
+
+  /* lace border along the top, repeated across the full width */
+  #lace { position: absolute; left: 0; top: -27px; width: 100%; height: 97px; pointer-events: none; animation: laceIn .9s ease-out both; }
+  #lace img { position: absolute; top: 0; width: 459px; height: 97px; }
+
+  /* small "Matcha Lover" in the top-left corner; on arrival it flies in from the first page's big title */
+  .mltitle { left: 128.3px; top: 117.6px; translate: calc(-50% - var(--p) / 2) -50%; rotate: -4deg;
+             display: flex; flex-direction: column; align-items: flex-start;
+             font-family: "Beth Ellen", cursive; font-size: 37px; line-height: normal; color: var(--pink); white-space: nowrap; }
+  .mltitle span:first-child { margin-bottom: -35px; }
+  .mltitle.write { animation: write 1.1s cubic-bezier(.6,.1,.3,1) .35s both; }
+  .flytitle { position: fixed; z-index: 70; left: 0; top: 0; pointer-events: none; display: flex; flex-direction: column; align-items: flex-start;
+              font-family: "Beth Ellen", cursive; line-height: normal; color: var(--pink); white-space: nowrap; transform-origin: 50% 50%; will-change: transform; }
+
+  /* centre: pink oval + big cup */
+  .oval { left: 288px; top: -256px; width: 864px; height: 1536px; animation: ovalIn 1s var(--soft) .15s both; }
+  .oval.pulse img { animation: pulse .6s var(--soft); }
+  .bigcup { left: 464px; top: 201px; width: 512px; height: 683px; animation: pop 1s var(--soft) .55s both; }
+  .bigcup .float { position: absolute; inset: 0; animation: float 5s ease-in-out 1.6s infinite; will-change: transform; }
+  /* swap juice: the cup does a little squash-and-bounce, and sparkles pop out of the rim */
+  #cups.bounce, #tops.bounce, #gems.bounce { animation: cupBounce .7s cubic-bezier(.3,1.4,.5,1); transform-origin: 50% 100%; }
+  @keyframes cupBounce { 0% { transform: none; } 18% { transform: scale(1.04, .95); } 42% { transform: translateY(-16px) scale(.97, 1.04) rotate(-1.2deg); } 68% { transform: translateY(2px) scale(1.015, .985) rotate(.6deg); } 100% { transform: none; } }
+  .burst { position: absolute; left: 0; top: 0; pointer-events: none; font-family: "Gamja Flower", cursive; line-height: 1; z-index: 3; will-change: transform, opacity; }
+  /* drag a topping onto the cup */
+  .top { touch-action: none; cursor: grab; }
+  .top.dragging { cursor: grabbing; }
+  .top.dragging .thumb { opacity: .35; transform: scale(.9); }
+  .top.nudge .thumb { animation: nudge .5s ease-in-out; }
+  @keyframes nudge { 20% { transform: rotate(-12deg) translateY(-4px); } 50% { transform: rotate(9deg); } 80% { transform: rotate(-4deg); } }
+  #ghost { position: fixed; left: 0; top: 0; z-index: 60; pointer-events: none; width: 120px; height: 120px; margin: -60px 0 0 -60px;
+           filter: drop-shadow(0 14px 14px rgba(70,0,0,.22)); will-change: transform; }
+  #ghost img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .bigcup.drop-ready .hov { transform: translateY(-12px) scale(1.04); }
+  /* glow while something hovers over the cup: a soft light behind it (opacity only — no filter on the big moving cup, which lagged) */
+  .bigcup::before { content: ""; position: absolute; inset: 4% -6% -2%; border-radius: 50%; pointer-events: none; opacity: 0;
+                    background: radial-gradient(closest-side, rgba(255,255,255,.95), rgba(255,255,255,0)); transition: opacity .35s ease; }
+  .bigcup.drop-ready::before { opacity: 1; }
+  /* the cup holds still while you put things on it: smoother, and gems land where you tap */
+  .bigcup:hover .float, .bigcup.decorating .float, .bigcup.drop-ready .float, .bigcup.dragging .float { animation-play-state: paused; }
+  .oval.drop-ready img { animation: pulse 1s var(--soft) infinite; }
+  /* gentle hover: the cup lifts a little, leans a touch and gets a soft shadow */
+  .bigcup .hov { position: absolute; inset: 0; transition: transform .6s var(--soft); }
+  .bigcup:hover .hov { transform: translateY(-14px) scale(1.035) rotate(-1.5deg); }
+  #cups img { opacity: 0; transform: translateY(80px) scale(.94) rotate(-2deg); transition: opacity .45s ease, transform .85s var(--soft); }
+  #cups img.on { opacity: 1; transform: none; }
+  #cups img.tall { top: -113.8px; height: 796.8px; }
+  /* swapping only the topping on the same drink: a soft cross-fade, the cup itself doesn't move */
+  #cups img.quick, #cups img.quick.off { transform: none; transition: opacity .45s ease; }
+  #cups img.off { opacity: 0; transform: translateY(-50px) scale(1.03) rotate(2deg); transition: opacity .35s ease, transform .5s ease-in; }
+
+  /* toppings sitting on the big cup; --ry is the rim line of the current cup photo (box px) */
+  #tops { position: absolute; inset: 0; pointer-events: none; --ry: 111px; transition: --ry 0s; }
+  .tp { position: absolute; opacity: 0; transform: translateY(-140px) scale(.7) rotate(-8deg);
+        transition: opacity .3s ease, transform .3s ease-in; }
+  .tp.on { opacity: 1; transform: none; transition: opacity .35s ease, transform .8s cubic-bezier(.3,1.5,.5,1); }
+  .tp img { display: block; width: 100%; height: 100%; filter: drop-shadow(0 6px 6px rgba(60,20,20,.16)); }
+  .tp-ice  { left: 106px; width: 300px; height: 237px; top: calc(var(--ry) + 62px - 237px); }
+  .tp-whip { left: 91px;  width: 330px; height: 306px; top: calc(var(--ry) + 40px - 306px); }
+  .tp-marsh { left: 0; width: 512px; top: -320px; height: calc(var(--ry) + 336px); overflow: hidden; }
+  .tp-marsh img { position: absolute; left: 250px; bottom: -30px; width: 232px; height: 249px; rotate: 4deg; filter: drop-shadow(0 6px 6px rgba(60,20,20,.16)); }
+  .tp-foam { inset: 0; transform: translateY(-20px); }
+  .tp-foam.on { transform: none; }
+  .tp-foam .foam { position: absolute; inset: 0; opacity: .93;
+      background: radial-gradient(circle at 30% 12%, #ffe3ea 0 3px, transparent 4px) 0 0 / 22px 18px,
+                  radial-gradient(circle at 70% 60%, #ffd2dc 0 2px, transparent 3px) 0 0 / 17px 15px,
+                  linear-gradient(#f7b6c5, #f3a3b6);
+      -webkit-mask-image: var(--m), linear-gradient(transparent calc(var(--ry) - 6px), #000 calc(var(--ry) + 4px), #000 calc(var(--ry) + 80px), transparent calc(var(--ry) + 112px));
+      -webkit-mask-size: cover, 100% 100%; -webkit-mask-position: center; -webkit-mask-repeat: no-repeat;
+      -webkit-mask-composite: source-in;
+      mask-image: var(--m), linear-gradient(transparent calc(var(--ry) - 6px), #000 calc(var(--ry) + 4px), #000 calc(var(--ry) + 80px), transparent calc(var(--ry) + 112px));
+      mask-size: cover, 100% 100%; mask-position: center; mask-repeat: no-repeat;
+      mask-composite: intersect; }
+  .tp-foam .berry { position: absolute; left: 290px; width: 140px; height: 142px; top: calc(var(--ry) + 18px - 142px); rotate: 14deg; }
+
+  /* topping card on the right */
+  .tpanel { position: absolute; inset: 0; pointer-events: none; animation: slideInR 1s var(--soft) .2s both; translate: calc(var(--p) / 2) 0; }
+  .tpanel > * { pointer-events: auto; }
+  .tcard { left: 948px; top: -229px; width: 512px; height: 910px; pointer-events: none !important; }
+  .theading { left: 1132.6px; top: 140px; width: 117.3px; height: 60.6px; }
+  .theading { z-index: 2; }   /* the heading always reads on top of the pink selection frame */
+  .theading p { font-size: 40px; line-height: 50px; rotate: -5.52deg; }
+  .tsel { width: 104px; height: 106px; pointer-events: none !important; transition: left .6s var(--soft), top .6s var(--soft), opacity .3s, scale .4s var(--soft); }
+  .tsel img { animation: spinSlow 18s linear infinite; }
+  .tsel.hide { opacity: 0; scale: .5; }
+  .top { position: absolute; width: 130px; height: 112px; margin: -48px 0 0 -65px; background: none; border: 0; cursor: pointer; }
+  .top .thumb { position: absolute; left: 50%; top: 4px; translate: -50% 0; rotate: -6deg; transition: transform .45s var(--soft); }
+  .top .thumb img { width: 100%; height: 100%; object-fit: contain; display: block; filter: drop-shadow(0 4px 4px rgba(70,0,0,.12)); }
+  .top .lbl { position: absolute; left: 50%; bottom: 6px; translate: -50% 0; font-size: 18px; rotate: -5deg; transition: color .25s; }
+  .top:hover .thumb { transform: translateY(-6px) rotate(-4deg) scale(1.08); }
+  .top[aria-pressed="true"] .thumb { transform: translateY(-3px) scale(1.06); }
+  .top[aria-pressed="true"] .lbl { color: #c4506a; }
+  .top[aria-pressed="true"] .sel-heart { opacity: 1; transform: scale(1); }
+  .top:focus-visible { outline: 3px dashed var(--pink); outline-offset: -6px; border-radius: 14px; }
+  .top { animation: pop .8s var(--soft) both; }
+  @keyframes slideInR { from { opacity: 0; transform: translateX(120px) rotate(6deg); } }
+
+  /* ---------- decorating: rhinestone tray + gems stuck on the cup ---------- */
+  .deco { position: absolute; inset: 0; pointer-events: none; translate: calc(var(--p) / 2) 0; animation: slideInR 1s var(--soft) .35s both; }
+  .deco > * { pointer-events: auto; }
+  .traybox { left: 1029px; top: 504.25px; width: 478.19px; height: 391.22px; pointer-events: none !important; }
+  .tray { width: 428.85px; height: 321.64px; rotate: -10deg; pointer-events: auto; filter: drop-shadow(0 18px 18px rgba(70,20,20,.16)); }
+  .bin { position: absolute; border: 0; background: none; border-radius: 22px; cursor: grab; touch-action: none; transition: transform .35s var(--soft), box-shadow .3s; }
+  .bin::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: radial-gradient(closest-side, rgba(255,255,255,.55), transparent); opacity: 0; transition: opacity .3s; }
+  .bin:hover { transform: scale(1.04); }
+  .bin:hover::after { opacity: 1; }
+  .bin[aria-pressed="true"] { box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--pink), 0 0 18px 6px rgba(255,255,255,.8); transform: scale(1.03); }
+  .bin:focus-visible { outline: 3px dashed var(--pink); outline-offset: 3px; }
+  .bin.nudge { animation: nudge .5s ease-in-out; }
+  .tools { position: absolute; inset: 0; pointer-events: none; }
+  .tools > * { pointer-events: auto; }
+  .bzh { left: 1121.1px; top: 430px; width: 217.2px; height: 82.5px; pointer-events: none !important; }
+  .bzh p { font-size: 40px; line-height: 50px; rotate: -9deg; white-space: nowrap; }
+  .tool { position: absolute; box-sizing: border-box; padding: 0 0 3px; rotate: -9deg; font-family: "Gamja Flower", cursive; font-size: 18px; color: var(--ink);
+          background: #fffaf3; border: 2px dashed #f2a7b8; border-radius: 999px; cursor: pointer; box-shadow: 0 2px 0 rgba(232,126,146,.28);
+          transition: transform .3s var(--soft), background .25s; }
+  #randomBtn { left: 1084.5px; top: 518px; width: 131px; height: 32px; }
+  #undoBtn { left: 1228px; top: 501px; width: 60px; height: 32px; }
+  #clearBtn { left: 1300.5px; top: 490px; width: 65px; height: 30px; }
+  .tool:hover { transform: translateY(-3px) rotate(-3deg); background: #ffeef2; }
+  /* screens 768px wide or less: the bedazzle step sits straight (0°); heading, buttons and tray share one centre line */
+  .flat .tray, .flat .bzh p, .flat .tool { rotate: 0deg; }
+  .flat .tool:hover { transform: translateY(-3px); }
+  .flat .bzh { left: 1159.4px; top: 418px; }
+  .flat #randomBtn { left: 1127.5px; top: 498px; } .flat #undoBtn { left: 1271px; top: 498px; } .flat #clearBtn { left: 1343.5px; top: 498px; height: 32px; }
+  .tool:active { transform: scale(.95); }
+  .tool:disabled { opacity: .45; cursor: default; transform: none; }
+  .tool.main { background: #e5788c; color: #fff; border-color: #fbd2da; }
+  .tool.main:hover { background: #df6b81; }
+  .tool:focus-visible { outline: 3px dashed var(--pink); outline-offset: 3px; }
+
+  #gems { position: absolute; inset: 0; pointer-events: none; }
+  .gem { position: absolute; left: 0; top: 0; pointer-events: auto; cursor: grab; touch-action: none; }
+  .bigcup.dragging, .bigcup.dragging .gem { cursor: grabbing; }
+  /* a gem is 4 layers: light it throws onto the cup, the gem with a contact shadow, a bevel shade, and a moving highlight */
+  .gem .in, .gem .in > *, .gem .b > *, .gem .face > * { position: absolute; inset: 0; display: block; }
+  .gem .b { filter: drop-shadow(.5px 1px .8px rgba(35,15,15,.2)); }
+  .gem .glow { inset: -45%; translate: 14% 22%; border-radius: 50%; pointer-events: none;
+               background: radial-gradient(closest-side, var(--gc), transparent); opacity: .18; mix-blend-mode: screen; filter: blur(1.5px); }
+  .gem .b img, .gem .face > canvas { width: 100%; height: 100%; }
+  .gem .face > img { filter: saturate(1.12) contrast(1.06); }
+  .gem .shine.soft { opacity: .55; }
+  .gem .shade, .gem .shine { -webkit-mask: var(--m) center / 100% 100% no-repeat; mask: var(--m) center / 100% 100% no-repeat; pointer-events: none; }
+  .gem .shade { background: linear-gradient(135deg, rgba(255,255,255,.18) 0 30%, transparent 55%, rgba(30,10,20,.34) 100%); mix-blend-mode: multiply; }
+  .gem .shine { background: radial-gradient(circle at var(--lx, 32%) var(--ly, 28%), rgba(255,255,255,.95) 0 9%, rgba(255,255,255,.35) 22%, transparent 42%);
+                mix-blend-mode: screen; }
+  .gem .flare { inset: -60%; opacity: 0; pointer-events: none;
+                background: radial-gradient(circle, #fff 0 6%, transparent 18%),
+                            linear-gradient(90deg, transparent 46%, rgba(255,255,255,.95) 50%, transparent 54%) center / 100% 8% no-repeat,
+                            linear-gradient(0deg, transparent 46%, rgba(255,255,255,.95) 50%, transparent 54%) center / 8% 100% no-repeat; mix-blend-mode: screen; }
+  .gem.glint .flare { animation: flare 3.6s ease-in-out infinite; animation-delay: var(--gd, 0s); }
+  @keyframes flare { 0%, 84%, 100% { opacity: 0; transform: scale(.3) rotate(0deg); } 90% { opacity: 1; transform: scale(1) rotate(25deg); } }
+  .gem:hover .b { filter: drop-shadow(0 0 4px rgba(255,255,255,.95)) drop-shadow(.5px 1px .8px rgba(35,15,15,.2)); }
+  .bigcup.decorating .hov, .bigcup.decorating:hover .hov { transform: none; }
+  .gem.sel .b, .gem.sel:hover .b { filter: drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 2.5px #e87e92) drop-shadow(0 0 6px rgba(255,255,255,.9)); }
+  .bigcup.decorating #cups, .bigcup.decorating #gems { cursor: crosshair; }
+  .bigcup.decorating #gems { pointer-events: auto; }
+  .gem-ghost { position: fixed; left: 0; top: 0; z-index: 60; pointer-events: none; will-change: transform; }
+  .gem-ghost img { position: absolute; filter: drop-shadow(0 6px 6px rgba(70,0,0,.25)); }
+
+  /* notebook */
+  .book { left: -135px; top: 125px; width: 724.87px; height: 1136.78px; pointer-events: none; animation: slideIn 1s var(--soft) .1s both; }
+  .book > div { width: 604px; height: 1073.77px; rotate: -6.68deg; }
+  .menu { position: absolute; inset: 0; animation: slideIn 1s var(--soft) .1s both; }
+  .heading { left: 55px; top: 428px; width: 299.44px; height: 78.25px; }
+  .heading p { font-size: 40px; line-height: 50px; rotate: -5.52deg; }
+
+  .select { left: 248px; top: 527px; width: 124px; height: 126px; pointer-events: none;
+            transition: left .6s var(--soft), top .6s var(--soft); }
+  .select img { animation: spinSlow 18s linear infinite; }
+
+  .drink { position: absolute; width: 130px; height: 150px; margin: -60px 0 0 -65px; background: none; border: 0; cursor: pointer; }
+  .drink .thumb { position: absolute; left: 23.5px; top: 4.5px; width: 83px; height: 111px; rotate: -5deg; transition: transform .45s var(--soft); }
+  .drink .thumb img { filter: drop-shadow(0 4px 4px rgba(70,0,0,.12)); }
+  .drink .lbl { position: absolute; left: 74px; top: 123px; translate: -50% -50%; font-size: 18px; rotate: -5deg; transition: color .25s; }
+  .drink:hover .thumb { transform: translateY(-8px) rotate(-4deg) scale(1.06); }
+  .drink[aria-pressed="true"] .thumb { transform: translateY(-3px) scale(1.04); }
+  .drink[aria-pressed="true"] .lbl { color: #c4506a; }
+  /* the heart marks the selected drink, whichever it is */
+  .sel-heart { display: inline-block; opacity: 0; transform: scale(0); transition: opacity .25s, transform .45s var(--soft); }
+  .drink[aria-pressed="true"] .sel-heart { opacity: 1; transform: scale(1); }
+  .drink .lbl { white-space: nowrap; }
+  .drink:focus-visible { outline: 3px dashed var(--pink); outline-offset: -6px; border-radius: 14px; }
+  .drink { animation: pop .8s var(--soft) both; }
+
+  /* note: pink felt speech bubble, bottom left */
+  .bubble { left: 72px; top: 797px; width: 352.435px; height: 189.93px; pointer-events: none; }
+  .bubble > div { width: 334.486px; height: 136.696px; rotate: -9.48deg; }
+  .bubble img { filter: drop-shadow(0 6px 8px rgba(90,20,30,.14)); }
+  .note { left: 153px; top: 857px; width: 200.41px; height: 63.71px; z-index: 2; }
+  .taped { position: relative; z-index: 3; }
+  .note p { font-size: 32px; rotate: -7deg; white-space: pre; text-align: center; }
+  .note p.write { animation: write .7s cubic-bezier(.6,.1,.3,1) both; }
+  .taped { animation: pop .9s var(--soft) 1.1s both; }
+
+  .gbtn { left: -46px; top: 884px; width: 195px; height: 193px; z-index: 2; animation: pop .9s var(--soft) 1.3s both, wobble 5s ease-in-out 2.2s infinite; cursor: pointer; }
+  .gbtn img { filter: drop-shadow(0 6px 8px rgba(40,70,30,.16)); }
+  .gbtn:hover img { animation: jiggle .6s ease-in-out; }
+
+  /* call bell: ring it to serve */
+  .serve-bg { position: absolute; inset: 0; pointer-events: none; translate: calc(var(--p) / 2) 0; animation: slideInR 1s var(--soft) .5s both; }
+  .doily { left: 1114px; top: 832px; width: 326px; height: 326px; }
+  .serve { position: absolute; left: 933px; top: 843px; width: 435px; height: 181px; padding: 0; border: 0; background: none; cursor: pointer;
+           translate: calc(var(--p) / 2) 0; animation: slideInR 1s var(--soft) .55s both; z-index: 3; }
+  .serve > * { position: absolute; display: block; pointer-events: none; }
+  .serve .stape { left: -11px; top: 43px; width: 338.4px; height: 156.8px; }
+  .serve .label { left: 0; top: 0; width: 305px; height: 186px; transition: transform .35s var(--soft); }
+  .serve .label img { width: 100%; height: 100%; display: block; }
+  .serve .say { position: absolute; left: 46px; top: 46.8px; width: 215px; height: 84.1px; background: #ffde96; display: grid; place-items: center;
+                font-family: "Gamja Flower", cursive; font-size: 44px; color: #f47fb0; opacity: 0; transition: opacity .2s; }
+  .serve .bellw { left: 252px; top: 16px; width: 183px; height: 229px; transform-origin: 50% 80%; }
+  .serve .bellw img { width: 100%; height: 100%; display: block; filter: drop-shadow(0 10px 10px rgba(40,20,20,.18)); }
+  .serve:hover .say, .serve:focus-visible .say { opacity: 1; }
+  /* the little face (★6 w 6★) is alive: stars twinkle, eyes blink, the mouth bobs, the brackets bounce */
+  .serve .label .face, .serve .label .f { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+  .f.pl { transform-origin: 23.4% 48.7%; animation: brL 2.4s ease-in-out infinite; }
+  .f.pr { transform-origin: 77% 48.6%; animation: brR 2.4s ease-in-out infinite; }
+  .f.sl { transform-origin: 29.6% 46.1%; animation: twinkle 1.8s ease-in-out infinite; }
+  .f.sr { transform-origin: 71.3% 46.1%; animation: twinkle 1.8s ease-in-out .9s infinite; }
+  .f.el { transform-origin: 37% 41.3%; animation: blink 3.4s ease-in-out infinite; }
+  .f.er { transform-origin: 63.8% 41.3%; animation: blink 3.4s ease-in-out infinite; }
+  .f.mo { transform-origin: 50.5% 46.8%; animation: mouth 1.2s ease-in-out infinite; }
+  @keyframes twinkle { 0%, 100% { transform: rotate(0) scale(1); } 50% { transform: rotate(36deg) scale(1.22); } }
+  @keyframes blink { 0%, 88%, 100% { transform: scaleY(1); } 93% { transform: scaleY(.12); } }
+  @keyframes mouth { 0%, 100% { transform: translateY(0) scaleX(1); } 50% { transform: translateY(-1.5px) scaleX(1.12); } }
+  @keyframes brL { 0%, 100% { transform: translateX(0) rotate(0); } 50% { transform: translateX(-2.5px) rotate(-4deg); } }
+  @keyframes brR { 0%, 100% { transform: translateX(0) rotate(0); } 50% { transform: translateX(2.5px) rotate(4deg); } }
+  @media (prefers-reduced-motion: reduce) { .serve .label .f { animation: none; } }
+  .serve:hover .label { transform: rotate(-3deg) translateY(-4px); }
+  /* hover: the bell keeps ringing, with two little ring lines either side */
+  .serve .rings { left: 252px; top: 54px; width: 200px; height: 80px; overflow: visible; }
+  .serve .rings path { fill: none; stroke: #e5788c; stroke-width: 4.5; stroke-linecap: round; opacity: 0; }
+  .serve .rings .r1 { transform-origin: 30px 40px; } .serve .rings .r2 { transform-origin: 170px 40px; }
+  .serve:hover .bellw, .serve:focus-visible .bellw { animation: ring .42s ease-in-out infinite; }
+  .serve:hover .rings path, .serve:focus-visible .rings path { animation: ringline .42s ease-out infinite; }
+  .serve:hover .rings .r2, .serve:focus-visible .rings .r2 { animation-delay: .21s; }
+  @keyframes ring { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-7deg); } 45% { transform: rotate(6deg); } 70% { transform: rotate(-4deg); } 88% { transform: rotate(2deg); } }
+  @keyframes ringline { 0% { opacity: 0; transform: scale(.7); } 35% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.15); } }
+  @media (prefers-reduced-motion: reduce) { .serve:hover .bellw { animation: none; } .serve:hover .rings path { animation: none; opacity: 1; } }
+  .serve:focus-visible { outline: 3px dashed var(--pink); outline-offset: 4px; border-radius: 10px; }
+  .serve.ding .bellw { animation: ding .55s cubic-bezier(.3,1.6,.5,1); }
+  @keyframes ding { 30% { transform: translateY(6px) scaleY(.94); } 60% { transform: rotate(5deg); } 80% { transform: rotate(-3deg); } }
+
+  /* circular reveal, part 2: the page opens under the same cream circle, which shrinks back to the centre */
+  #cover { display: none; position: fixed; inset: 0; z-index: 50; pointer-events: none; background: #fbf3e6;
+           clip-path: circle(var(--rr, 150vmax) at 50% 50%); }
+  html.entering #cover, #cover.shrink { display: block; }
+  #cover.shrink { clip-path: circle(0px at 50% 50%); transition: clip-path .75s cubic-bezier(.65,0,.35,1); }
+  html.entering .stage * { animation-play-state: paused !important; }
+  /* wide screens: the notebook (and everything on it) stays pinned to the left edge, like in Figma */
+  .book, .menu, .taped, .gbtn { translate: calc(var(--p) / -2) 0; }
+  /* ================= serve: the café receipt (Figma "1 · Serve – write a note") ================= */
+  .book, .menu, .tpanel, .deco, .serve-bg, .serve { transition: translate .85s cubic-bezier(.3,1.15,.4,1) .35s, filter .6s ease .35s; }
+  .serving .book, .serving .menu, .serving .tpanel, .serving .deco, .serving .serve-bg, .serving .serve { transition: translate .85s cubic-bezier(.6,0,.25,1), filter .6s ease; }
+  .serving .book, .serving .menu { translate: calc(var(--p) / -2 - 820px) 0; filter: opacity(0); pointer-events: none; }
+  .serving .tpanel, .serving .deco, .serving .serve-bg, .serving .serve { translate: calc(var(--p) / 2 + 820px) 0; filter: opacity(0); pointer-events: none !important; }
+  .serving .tpanel *, .serving .deco *, .serving .serve { pointer-events: none !important; }
+  .oval, .bigcup { transition: translate .95s cubic-bezier(.6,0,.25,1) .15s, scale .95s cubic-bezier(.6,0,.25,1) .15s, filter .6s ease .15s; }
+  .serving .oval, .serving .bigcup { transition: translate .95s cubic-bezier(.6,0,.25,1), scale .95s cubic-bezier(.6,0,.25,1), filter .6s ease; }
+  .bigcup { transform-origin: 0 0; }
+  .serving .oval { translate: -170px 0; }
+  .serving .bigcup { translate: -195px 42.3px; scale: 1.1; }
+  .serving #gems, .serving .gem { pointer-events: none; }
+  .instant, .instant * { transition: none !important; }
+
+  .rcpt { position: absolute; left: 870px; top: 150px; width: 380px; height: 720px; transform-origin: 0 0; rotate: 2.5deg; z-index: 4;
+          translate: 620px 0; filter: opacity(0); pointer-events: none;
+          transition: translate .6s cubic-bezier(.6,0,.3,1), filter .45s ease .1s, left .9s var(--soft), top .9s var(--soft), rotate .9s var(--soft); }
+  .serving .rcpt { translate: 0 0; filter: none; pointer-events: auto;
+          transition: translate .9s cubic-bezier(.3,1.25,.5,1) .25s, filter .5s ease .25s, left .9s var(--soft), top .9s var(--soft), rotate .9s var(--soft); }
+  .rc-flip { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform 1s cubic-bezier(.5,1.3,.5,1); }
+  .rc-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+  .rc-face > svg { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 10px 11px rgba(89,31,31,.16)); }
+  .rc-back { transform: rotateY(180deg); display: grid; place-content: center; text-align: center; gap: 14px; padding: 0 30px; }
+  .rc-back > * { position: relative; }
+  .rc-c { position: absolute; left: 30px; top: 38px; width: 320px; display: flex; flex-direction: column; gap: 10px; font: 16px/1.2 "Courier Prime", monospace; color: var(--ink); }
+  .rc-c hr { border: 0; border-top: 1.5px dashed rgba(71,0,0,.55); width: 100%; }
+  .rc-h1 { font-weight: 700; font-size: 26px; letter-spacing: 3px; text-align: center; }
+  .rc-s { font-size: 13px; text-align: center; }
+  .rc-meta { font-size: 13px; text-align: center; opacity: .75; }
+  .rc-row { display: flex; justify-content: space-between; gap: 12px; }
+  .rc-row.sub span:first-child { padding-left: 18px; }
+  .rc-row.b { font-weight: 700; }
+  .rc-f { display: flex; flex-direction: column; gap: 2px; }
+  .rc-f > span, .rc-f > label { font-size: 12px; letter-spacing: 1.5px; opacity: .7; }
+  .rc-in { width: 100%; height: 44px; padding: 8px 0 4px; border: 0; border-bottom: 1.5px dashed rgba(229,120,140,.9); background: none; outline: none;
+           font: 26px/1 "Gamja Flower", cursive; color: var(--ink); border-radius: 0; }
+  .rc-in::placeholder, .rc-note textarea::placeholder { color: #b89e9e; opacity: 1; }
+  .rc-in:focus, .rc-note:focus-within i:first-child { border-bottom-color: #e5788c; border-bottom-style: solid; }
+  .rc-note { position: relative; height: 118px; }
+  .rc-note i { position: absolute; left: 0; right: 0; height: 0; border-bottom: 1.5px dashed rgba(229,120,140,.9); }
+  .rc-note i:nth-child(1) { top: 37px; } .rc-note i:nth-child(2) { top: 76px; } .rc-note i:nth-child(3) { top: 115px; }
+  .rc-note textarea { position: absolute; inset: 0; width: 100%; height: 117px; resize: none; overflow: hidden; border: 0; background: none; outline: none;
+                      font: 26px/39px "Gamja Flower", cursive; color: var(--ink); padding: 0 44px 0 0; }
+  .rc-count { position: absolute; right: 0; top: 18px; font-size: 12px; opacity: .55; }
+  .rc-bar { display: flex; gap: 2px; align-self: center; height: 34px; }
+  .rc-bar i { display: block; background: rgba(71,0,0,.85); }
+  .rc-f.nudge { animation: nudge .5s; }
+  @keyframes nudge { 20%, 60% { translate: -6px 0; } 40%, 80% { translate: 6px 0; } }
+  .rc-tape { position: absolute; left: 78.3px; top: -41.4px; width: 230px; height: 106px; transform-origin: 0 0; rotate: -6.5deg; pointer-events: none; z-index: 2; }
+  .rc-back .big { font: 46px/1.15 "Gamja Flower", cursive; }
+  .rc-back .who { font: 28px/1 "Gamja Flower", cursive; color: #e5788c; }
+  .rc-back .tiny { font: 13px/1 "Courier Prime", monospace; opacity: .6; }
+
+  /* the wax seal is the send button */
+  .seal { position: absolute; left: 1170px; top: 690px; width: 200px; height: 200px; transform-origin: 0 0; rotate: -12deg; z-index: 5;
+          border: 0; padding: 0; background: none; cursor: pointer; scale: 0; filter: opacity(0); pointer-events: none;
+          transition: scale .35s ease-in, filter .3s ease, left .9s var(--soft), top .9s var(--soft); }
+  .serving .seal { scale: 1; filter: none; pointer-events: auto; transition: scale .7s cubic-bezier(.3,1.6,.5,1) .7s, filter .3s ease .7s, left .9s var(--soft), top .9s var(--soft); }
+  .seal img { position: absolute; left: -61.69px; top: -46.47px; width: 319.2px; height: 319.2px; pointer-events: none; transition: transform .35s var(--soft); }
+  .seal span { position: absolute; left: 100px; top: 68px; translate: -50% 0; font: 34px/.95 "Gamja Flower", cursive; color: #fff; text-align: center; white-space: nowrap;
+               text-shadow: 0 1px 0 rgba(150,40,60,.35); transition: transform .35s var(--soft); pointer-events: none; }
+  .seal:hover img, .seal:hover span { transform: scale(1.06) rotate(-4deg); }
+  .seal:active img, .seal:active span { transform: scale(.93); }
+  .seal:focus-visible { outline: 3px dashed var(--pink); outline-offset: 6px; border-radius: 50%; }
+  .seal.press img { animation: press .5s cubic-bezier(.3,1.6,.5,1); }
+  @keyframes press { 35% { transform: scale(.86) rotate(6deg); } }
+
+  .again { position: absolute; left: 1149.7px; top: 922px; width: 204px; height: 52px; transform-origin: 0 0; rotate: 3deg; z-index: 4;
+           font: 24px/1 "Gamja Flower", cursive; color: var(--ink); background: #fffaf3; border: 2px dashed #f2a7b8; border-radius: 999px; cursor: pointer;
+           box-shadow: 0 2px 0 rgba(232,126,146,.28); filter: opacity(0); translate: 0 40px; pointer-events: none;
+           transition: translate .4s ease-in, filter .3s ease, background .25s; }
+  .serving .again { filter: none; translate: 0 0; pointer-events: auto; transition: translate .6s var(--soft) .9s, filter .4s ease .9s, background .25s; }
+  .again:hover { background: #fff0f3; }
+  .again:focus-visible { outline: 3px dashed var(--pink); outline-offset: 4px; }
+
+  .toast { position: absolute; left: 1190px; top: 470px; transform-origin: 0 0; rotate: 6deg; z-index: 6; display: flex; flex-direction: column; gap: 2px;
+           padding: 14px 22px 16px; background: #ffde96; box-shadow: 0 6px 12px rgba(77,38,26,.18); pointer-events: none;
+           scale: .4; filter: opacity(0); transition: scale .45s cubic-bezier(.3,1.6,.5,1), filter .25s; }
+  .toast.on { scale: 1; filter: none; pointer-events: auto; }
+  .toast b { font: 30px/1.1 "Gamja Flower", cursive; color: #f47fb0; font-weight: 400; }
+  .toast span { font: 18px/1.2 "Gamja Flower", cursive; color: var(--ink); max-width: 230px; max-height: 120px; overflow: auto; overflow-wrap: anywhere; user-select: text; }
+
+  /* a friend opening a shared order: face-down receipt first ("3 · Friend – order arrives") */
+  .friend .again, .friend .rc-count { display: none; }
+  .friend .rc-in, .friend .rc-note textarea { pointer-events: none; }
+  .friend.closed .rcpt { left: 544px; top: 160px; rotate: -3deg; cursor: pointer; }
+  .friend.closed .rc-flip { transform: rotateY(180deg); }
+  .friend.closed .seal { left: 860px; top: 690px; }
+  .friend.closed .oval, .friend.closed .bigcup { filter: opacity(0); }
+  .friend.closed .bigcup { scale: .95; }
+  @media (prefers-reduced-motion: reduce) { .rc-flip, .rcpt, .seal, .toast, .oval, .bigcup { transition-duration: .01s !important; } }
+
+  /* ================= tall screens: phones and tablets held upright =================
+     Three layouts from the Figma frames "Matcha Lover – 768 / 425 / 375 / 320":
+       lay-T  tablet portrait  768×1024
+       lay-A  tall phones      375×812  (also used for 425 wide: same proportions)
+       lay-B  short phones     320×640
+     The artboard of the chosen layout is scaled to fit the screen. Each layer (.rg) gets
+     matrix(a, b, c, d, x, y): it maps a point of the desktop 1440×1024 frame onto the layout. */
+  #tabs { display: none; }
+  .stage.port { --p: 0px; }
+  .stage.lay-T { width: calc(768px + var(--e)); height: 1024px; --lk: .853; }
+  .stage.lay-A { width: calc(375px + var(--e)); height: 812px;  --lk: .625; }
+  .stage.lay-B { width: calc(320px + var(--e)); height: 640px;  --lk: .533; }
+  .lay-T .frame { width: 768px; height: 1024px; margin-left: -384px; }
+  .lay-A .frame { width: 375px; height: 812px;  margin-left: -187.5px; }
+  .lay-B .frame { width: 320px; height: 640px;  margin-left: -160px; }
+  .port #lace { transform: scale(var(--lk)); transform-origin: 0 0; width: calc(100% / var(--lk)); }
+  .port #rgOval { z-index: 0; } .port #rgBook, .port #rgTop, .port #rgDeco { z-index: 1; } .port #rgServe { z-index: 2; }
+  .port #rgCup { z-index: 3; } .port #rgNote, .port #rgBtn, .port #rgTitle { z-index: 4; } .port #rgRc { z-index: 5; }
+
+  /* tall phones (Figma 375) */
+  .lay-A #rgOval  { transform: matrix(.45, 0, 0, .45, -136.6, 6.2); }
+  .lay-A #rgBook  { transform: matrix(.675, 0, 0, .675, 39.2, 214.6); }
+  .lay-A #rgTop   { transform: matrix(.719, 0, 0, .719, -669.2, 386.9); }
+  .lay-A #rgDeco  { transform: matrix(.675, 0, 0, .675, -668.4, 129.2); }
+  .lay-A #rgServe { transform: matrix(.344, 0, 0, .344, -123.9, -258); }
+  .lay-A #rgCup   { transform: matrix(.438, 0, 0, .438, -127, -.9); }
+  .lay-A #rgNote  { transform: matrix(.375, 0, 0, .375, 9, 66.1); }
+  .lay-A #rgBtn   { transform: matrix(.25, 0, 0, .25, 23.5, 180); }
+  .lay-A #rgTitle { transform: matrix(.533, 0, 0, .533, -.7, -.9); }
+  .lay-A #rgRc    { transform: matrix(.5375, 0, 0, .5375, -317.6, 314.4); }
+  .lay-A #tabs    { transform: translate(16.2px, 769.5px) scale(.625); }
+  .lay-A .seal { left: 637px; top: 531px; } .lay-A .again { left: 628px; top: 773px; } .lay-A .toast { left: 610px; top: 290px; }
+  .lay-A.friend.closed .rcpt { left: 749px; top: -213px; } .lay-A.friend.closed .seal { left: 991px; top: 383px; }
+
+  /* short phones (Figma 320) */
+  .lay-B #rgOval  { transform: matrix(.384, 0, 0, .384, -116.6, 9.3); }
+  .lay-B #rgBook  { transform: matrix(.576, 0, 0, .576, 31.5, 131); }
+  .lay-B #rgTop   { transform: matrix(.613, 0, 0, .613, -571.1, 303.7); }
+  .lay-B #rgDeco  { transform: matrix(.576, 0, 0, .576, -570.3, 83.8); }
+  .lay-B #rgServe { transform: matrix(.293, 0, 0, .293, -86, -220.1); }
+  .lay-B #rgCup   { transform: matrix(.373, 0, 0, .373, -109.2, -6); }
+  .lay-B #rgNote  { transform: matrix(.32, 0, 0, .32, 10.4, 38); }
+  .lay-B #rgBtn   { transform: matrix(.213, 0, 0, .213, 23.8, 134.4); }
+  .lay-B #rgTitle { transform: matrix(.454, 0, 0, .454, -4.8, 2.8); }
+  .lay-B #rgRc    { transform: matrix(.42, 0, 0, .42, -215.4, 272); }
+  .lay-B #tabs    { transform: translate(13.9px, 603.7px) scale(.5333); }
+  .lay-B .seal { left: 584px; top: 471px; } .lay-B .again { left: 572px; top: 733px; } .lay-B .toast { left: 532px; top: 233px; }
+  .lay-B.friend.closed .rcpt { left: 703px; top: -243px; } .lay-B.friend.closed .seal { left: 941px; top: 352px; }
+
+  /* tablet portrait (Figma 768): the notebook lies on its side and the four drinks sit in one row,
+     so the notebook, heading and each drink get their own matrix (drinks and the pink frame are set in script) */
+  .lay-T #rgOval  { transform: matrix(.614, 0, 0, .614, -57.9, 7.3); }
+  .lay-T #rgTop   { transform: matrix(.981, 0, 0, .981, -785.8, 486); }
+  .lay-T #rgDeco  { transform: matrix(.922, 0, 0, .922, -784.6, 134.1); }
+  .lay-T #rgServe { transform: matrix(.469, 0, 0, .469, 62.3, -355.5); }
+  .lay-T #rgCup   { transform: matrix(.597, 0, 0, .597, -46.2, -2.1); }
+  .lay-T #rgNote  { transform: matrix(.512, 0, 0, .512, 68.1, 27.9); }
+  .lay-T #rgBtn   { transform: matrix(.341, 0, 0, .341, 92.7, 189.3); }
+  .lay-T #rgTitle { transform: matrix(.724, 0, 0, .724, -.8, -.7); }
+  .lay-T #rgRc    { transform: matrix(.62, 0, 0, .62, -119.4, 427); }
+  .lay-T .book    { transform-origin: 135px -125px; transform: matrix(.123, -1.052, 1.053, .123, -363.449, 970.949); }
+  .lay-T .heading { transform-origin: -55px -428px; transform: matrix(.918, .09, -.089, .936, 238.228, 183.34); }
+  .lay-T .select  { transition: left .6s var(--soft), top .6s var(--soft), transform .6s var(--soft); }
+  .lay-T #tabs    { transform: translate(150.2px, 964px) scale(.853); }
+  .lay-T .seal { left: 596px; top: 569px; } .lay-T .again { left: 604px; top: 795px; } .lay-T .toast { left: 564px; top: 279px; }
+  .lay-T.friend.closed .rcpt { left: 622px; top: -366px; } .lay-T.friend.closed .seal { left: 902px; top: 215px; }
+
+  /* one step panel at a time */
+  .port #rgBook, .port #rgTop, .port #rgDeco { transition: opacity .35s ease, translate .5s var(--soft), visibility 0s; }
+  .port:not([data-tab="drink"]) #rgBook, .port:not([data-tab="top"]) #rgTop, .port:not([data-tab="deco"]) #rgDeco {
+    opacity: 0; visibility: hidden; translate: 0 30px; transition: opacity .2s ease, translate .25s ease-in, visibility 0s .25s; }
+  /* a bit bigger drink labels so they read on a phone */
+  .port .drink .lbl { font-size: 21px; }
+  /* serving: the cup stays put on top, the receipt comes in underneath it */
+  .port.serving .oval { translate: 0 0; }
+  .port.serving .bigcup { translate: 0 0; scale: 1; }
+  /* the step tabs along the bottom (sized for a 544px row, scaled per layout) */
+  .port #tabs { display: flex; position: absolute; left: 0; top: 0; width: 544px; gap: 14px; z-index: 6; transform-origin: 0 0;
+                transition: opacity .4s ease, translate .5s var(--soft); }
+  #tabs button { flex: none; width: 172px; height: 54px; padding: 0 0 3px; font: 27px/1 "Gamja Flower", cursive; color: var(--ink); background: #fffaf3;
+                 border: 2px dashed #f2a7b8; border-radius: 999px; box-shadow: 0 2px 0 rgba(232,126,146,.28); cursor: pointer; rotate: -2deg;
+                 transition: background .25s, color .25s, scale .3s var(--soft); }
+  #tabs button:nth-child(2) { rotate: 1.5deg; }
+  #tabs button:nth-child(3) { rotate: -1deg; }
+  #tabs button[aria-selected="true"] { background: #e5788c; color: #fff; border-color: #fbd2da; }
+  #tabs button:active { scale: .95; }
+  #tabs button:focus-visible { outline: 3px dashed var(--pink); outline-offset: 3px; }
+  .serving #tabs { opacity: 0; translate: 0 70px; pointer-events: none; }
+
+  @keyframes pop     { from { opacity: 0; transform: translateY(-20px) scale(.6) rotate(-8deg); } }
+  @keyframes slideIn { from { opacity: 0; transform: translateX(-120px) rotate(-6deg); } }
+  @keyframes ovalIn  { from { opacity: 0; transform: scale(.85); } }
+  @keyframes laceIn  { from { transform: translateY(-60px); } }
+  @keyframes write   { from { clip-path: inset(-20% 100% -40% -5%); } to { clip-path: inset(-20% -5% -40% -5%); } }
+  @keyframes float   { 50% { transform: translateY(-10px) rotate(.6deg); } }
+  @keyframes pulse   { 40% { transform: scale(1.025); } }
+  @keyframes wobble  { 25% { transform: rotate(6deg); } 75% { transform: rotate(-5deg); } }
+  @keyframes jiggle  { 20% { transform: rotate(-12deg) scale(1.08); } 50% { transform: rotate(9deg) scale(1.08); } 80% { transform: rotate(-4deg); } }
+  @keyframes spinSlow { to { transform: rotate(360deg); } }
+
+  @media (prefers-reduced-motion: reduce) {
+    .gem .flare { display: none; }
+    .tp, .tp.on, .tsel { transition: opacity .3s ease !important; transform: none !important; }
+    *, *::before, *::after { animation: none !important; }
+    #cups img, #cups img.off { transition: opacity .3s ease !important; transform: none !important; }
+    .select { transition: opacity .3s ease !important; }
+    .bigcup .hov { transition: none !important; transform: none !important; }
+  }
+</style>
+</head>
+<body>
+<div id="cover" aria-hidden="true"></div>
+<main class="stage" id="stage" aria-label="Choose your matcha" data-tab="drink">
+  <div id="lace"></div>
+ <div class="frame">
+  <div class="rg" id="rgOval">
+    <div class="abs oval" id="oval"><img class="fill" src="assets/brew/oval.webp" alt=""></div>
+  </div>
+
+  <div class="rg" id="rgBook">
+    <div class="abs book ctr"><div><img class="fill" src="assets/brew/notebook.webp" alt=""></div></div>
+    <div class="menu">
+      <div class="abs heading ctr"><p class="hand">Choose your matcha</p></div>
+      <div class="abs select" id="select"><img class="fill" src="assets/brew/select.webp" alt=""></div>
+      <div id="drinks" role="group" aria-label="Drinks"></div>
+    </div>
+  </div>
+
+  <div class="rg" id="rgTitle">
+    <h1 class="abs mltitle" id="mltitle" aria-label="Matcha Lover"><span>Matcha</span><span>Lover</span></h1>
+  </div>
+
+  <div class="rg" id="rgBtn">
+    <div class="abs gbtn" id="star"><img class="fill" src="assets/brew/gbtn.webp" alt=""></div>
+  </div>
+  <div class="rg" id="rgNote">
+    <div class="taped">
+      <div class="abs bubble ctr"><div><img class="fill" src="assets/brew/bubble.webp" alt=""></div></div>
+      <div class="abs note ctr" aria-live="polite"><p class="hand" id="note">what are we sipping?</p></div>
+    </div>
+  </div>
+
+  <div class="rg" id="rgTop">
+    <div class="tpanel">
+      <div class="abs tcard"><img class="fill" src="assets/brew/tcard.webp" alt=""></div>
+      <div class="abs theading ctr"><p class="hand">Topping</p></div>
+      <div class="abs tsel hide" id="tsel"><img class="fill" src="assets/brew/select.webp" alt=""></div>
+      <div id="toppings" role="group" aria-label="Toppings"></div>
+    </div>
+  </div>
+
+  <div class="rg" id="rgDeco">
+    <div class="deco">
+      <div class="abs traybox ctr"><div class="tray" id="tray" role="group" aria-label="Rhinestone tray"><img class="fill" src="assets/brew/tray2.webp" alt=""></div></div>
+      <div class="abs tools" role="group" aria-label="Decorate">
+        <div class="abs bzh ctr"><p class="hand">Bedazzle it ✦</p></div>
+        <button class="tool main" type="button" id="randomBtn">surprise me ✦</button>
+        <button class="tool" type="button" id="undoBtn" disabled>undo</button>
+        <button class="tool" type="button" id="clearBtn" disabled>clear</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="rg" id="rgServe">
+    <div class="serve-bg"><div class="abs doily"><img class="fill" src="assets/brew/doily.webp" alt=""></div></div>
+    <button class="serve" type="button" id="serveBtn" aria-label="Serve it">
+      <img class="stape" src="assets/brew/tapeP.webp" alt="">
+      <span class="label"><img src="assets/brew/label-blank.webp" alt=""><span class="face" aria-hidden="true"><img class="f pl" src="assets/brew/face-pl.webp" alt=""><img class="f sl" src="assets/brew/face-sl.webp" alt=""><img class="f el" src="assets/brew/face-el.webp" alt=""><img class="f mo" src="assets/brew/face-mo.webp" alt=""><img class="f er" src="assets/brew/face-er.webp" alt=""><img class="f sr" src="assets/brew/face-sr.webp" alt=""><img class="f pr" src="assets/brew/face-pr.webp" alt=""></span><span class="say hand">serve it~</span></span>
+      <span class="bellw"><img src="assets/brew/bell.webp" alt=""></span>
+      <svg class="rings" viewBox="0 0 200 80" aria-hidden="true"><path class="r1" d="M22 16 Q9 38 20 62"/><path class="r2" d="M180 16 Q193 38 182 62"/></svg>
+    </button>
+  </div>
+
+  <div class="rg" id="rgCup">
+    <div class="abs bigcup" id="bigcup" aria-live="polite"><div class="hov"><div class="float"><div class="fill-box" id="cups" style="position:absolute;inset:0"></div>
+      <div id="gems" aria-label="Gems on your cup"></div>
+      <div id="tops">
+        <div class="tp tp-foam" data-t="foam"><div class="foam"></div><img class="berry" src="assets/brew/t-berry.webp" alt=""></div>
+        <div class="tp tp-ice" data-t="ice"><img src="assets/brew/t-icecream.webp" alt=""></div>
+        <div class="tp tp-whip" data-t="whip"><img src="assets/brew/t-whip.webp" alt=""></div>
+        <div class="tp tp-marsh" data-t="marsh"><img src="assets/brew/t-marsh.webp" alt=""></div>
+      </div>
+    </div></div></div>
+  </div>
+
+  <div class="rg" id="rgRc">
+    <section class="rcpt" id="rcpt" aria-label="Your order receipt">
+      <div class="rc-flip" id="rcFlip">
+        <div class="rc-face rc-front">
+          <svg viewBox="0 0 380 720" aria-hidden="true"><path fill="#FFFDF7" d="M0 10 L10 0 L20 10 L30 0 L40 10 L50 0 L60 10 L70 0 L80 10 L90 0 L100 10 L110 0 L120 10 L130 0 L140 10 L150 0 L160 10 L170 0 L180 10 L190 0 L200 10 L210 0 L220 10 L230 0 L240 10 L250 0 L260 10 L270 0 L280 10 L290 0 L300 10 L310 0 L320 10 L330 0 L340 10 L350 0 L360 10 L370 0 L380 10 L380 710 L370 720 L360 710 L350 720 L340 710 L330 720 L320 710 L310 720 L300 710 L290 720 L280 710 L270 720 L260 710 L250 720 L240 710 L230 720 L220 710 L210 720 L200 710 L190 720 L180 710 L170 720 L160 710 L150 720 L140 710 L130 720 L120 710 L110 720 L100 710 L90 720 L80 710 L70 720 L60 710 L50 720 L40 710 L30 720 L20 710 L10 720 L0 710 Z"/></svg>
+          <form class="rc-c" id="rcForm" autocomplete="off">
+            <p class="rc-h1">MATCHA LOVER</p>
+            <p class="rc-s">★ handmade with love ★</p>
+            <p class="rc-meta" id="rcMeta">ORDER #0000</p>
+            <hr>
+            <div id="rcItems"></div>
+            <hr>
+            <div class="rc-row b"><span>TOTAL</span><span>1 happy friend</span></div>
+            <hr>
+            <div class="rc-f" id="fTo"><label for="rcTo">FOR</label><input class="rc-in" id="rcTo" maxlength="20" placeholder="who's the lucky one?"></div>
+            <div class="rc-f" id="fMsg"><label for="rcMsg">NOTE</label>
+              <div class="rc-note"><i></i><i></i><i></i><textarea id="rcMsg" maxlength="80" rows="3" placeholder="write something sweet…"></textarea><span class="rc-count" id="rcCount">0/80</span></div></div>
+            <div class="rc-f" id="fFrom"><label for="rcFrom">FROM</label><input class="rc-in" id="rcFrom" maxlength="20" placeholder="your name"></div>
+            <hr>
+            <div class="rc-bar" id="rcBar" aria-hidden="true"></div>
+            <p class="rc-s">thank you, come again ♡</p>
+          </form>
+        </div>
+        <div class="rc-face rc-back" aria-hidden="true">
+          <svg viewBox="0 0 380 720" aria-hidden="true"><path fill="#FFFDF7" d="M0 10 L10 0 L20 10 L30 0 L40 10 L50 0 L60 10 L70 0 L80 10 L90 0 L100 10 L110 0 L120 10 L130 0 L140 10 L150 0 L160 10 L170 0 L180 10 L190 0 L200 10 L210 0 L220 10 L230 0 L240 10 L250 0 L260 10 L270 0 L280 10 L290 0 L300 10 L310 0 L320 10 L330 0 L340 10 L350 0 L360 10 L370 0 L380 10 L380 710 L370 720 L360 710 L350 720 L340 710 L330 720 L320 710 L310 720 L300 710 L290 720 L280 710 L270 720 L260 710 L250 720 L240 710 L230 720 L220 710 L210 720 L200 710 L190 720 L180 710 L170 720 L160 710 L150 720 L140 710 L130 720 L120 710 L110 720 L100 710 L90 720 L80 710 L70 720 L60 710 L50 720 L40 710 L30 720 L20 710 L10 720 L0 710 Z"/></svg>
+          <p class="tiny" id="rcBackNo">MATCHA LOVER · ORDER #0000</p>
+          <p class="big">someone sent<br>you an order ♡</p>
+          <p class="who" id="rcBackFrom">from: a friend</p>
+          <p class="tiny">( tap to open )</p>
+        </div>
+      </div>
+      <img class="rc-tape" src="assets/brew/tapeP.webp" alt="">
+    </section>
+    <button class="seal" type="button" id="sealBtn"><img src="assets/brew/wax.webp" alt=""><span id="sealLbl">send to a<br>friend ♡</span></button>
+    <button class="again" type="button" id="againBtn">brew another ↺</button>
+    <div class="toast" id="toast" role="status"><b id="toastT">link copied! ✦</b><span id="toastS">paste it to your friend</span></div>
+  </div>
+
+  <nav id="tabs" role="tablist" aria-label="Steps">
+    <button type="button" role="tab" data-t="drink" aria-selected="true">matcha ♡</button>
+    <button type="button" role="tab" data-t="top" aria-selected="false">topping</button>
+    <button type="button" role="tab" data-t="deco" aria-selected="false">bedazzle ✦</button>
+  </nav>
+ </div>
+</main>
+
+<script>
+{
+  // drink menu: thumbnail centres are taken from the Figma frame; the big cup reuses the same photo
+  const DRINKS = [
+    { id: 'iced',       name: 'iced matcha',        x: 127.18, y: 579.91, note: 'a classic ♡',       rim: 118 },
+    { id: 'latte',      name: 'matcha latte',     x: 305.18, y: 560.91, note: 'ooh, good choice!', rim: 111 },
+    { id: 'coconut',    name: 'matcha coconut',     x: 149.18, y: 740.91, note: 'so tropical ~',     rim: 106 },
+    { id: 'strawberry', name: 'strawberry matcha',  x: 314.18, y: 719.91, note: 'berry cute!',       rim: 98 },
+  ];
+  const SELECT_OFFSET = { x: 4.8 - 62, y: 29.1 - 63 };   // pink frame centre vs thumbnail centre, minus half its size
+
+  const stage = document.getElementById('stage');
+  const lace = document.getElementById('lace');
+  const drinksBox = document.getElementById('drinks');
+  const cupsBox = document.getElementById('cups');
+  const select = document.getElementById('select');
+  const note = document.getElementById('note');
+  const oval = document.getElementById('oval');
+  // touch screens: a tap does what a drag does on desktop (see the topping and gem handlers)
+  let lastPointer = 'mouse';
+  addEventListener('pointerdown', e => { lastPointer = e.pointerType || 'mouse'; }, true);
+  const touchy = () => lastPointer !== 'mouse';
+
+  // ---- little sound effects, made on the fly with Web Audio (no files): cute and from nature —
+  // water drops and bubbles for drinks and toppings, glassy wind-chime notes for gems,
+  // a birdsong trill for the big pieces, a leaf rustle for clearing. Notes come from a pentatonic
+  // scale, so any run of them sounds sweet together.
+  const SFX = (() => {
+    let ctx = null, out = null, noiseBuf = null;
+    const PENTA = [1046.5, 1174.7, 1318.5, 1568, 1760, 2093, 2349.3, 2637];   // C6 D6 E6 G6 A6 C7 D7 E7
+    const pick = a => a[Math.floor(Math.random() * a.length)];
+    function ac() {
+      try {
+        if (!ctx) {
+          const C = window.AudioContext || window.webkitAudioContext; if (!C) return null;
+          ctx = new C(); out = ctx.createGain(); out.gain.value = .45; out.connect(ctx.destination);
+          noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+          const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+        }
+        if (ctx.state === 'suspended') ctx.resume();
+        return ctx;
+      } catch (e) { return null; }
+    }
+    // one voice: frequency f (gliding to f2), soft attack, exponential fade
+    function tone(f, t, dur, vol, f2, type = 'sine') {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = type; o.frequency.setValueAtTime(f, t);
+      if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur * .7);
+      g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .006); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+      o.connect(g).connect(out); o.start(t); o.stop(t + dur + .03);
+    }
+    // filtered noise: leaves, foam
+    function hiss(t, dur, vol, f1, f2, q = 1.2) {
+      const n = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), g = ctx.createGain();
+      n.buffer = noiseBuf; bp.type = 'bandpass'; bp.Q.value = q;
+      bp.frequency.setValueAtTime(f1, t); bp.frequency.exponentialRampToValueAtTime(f2, t + dur);
+      g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + dur * .3); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+      n.connect(bp).connect(g).connect(out); n.start(t, Math.random() * .5); n.stop(t + dur + .02);
+    }
+    const droplet = (t, f = 700, vol = .22) => tone(f, t, .14, vol, f * 2.3);              // "bloop": a drop rises in pitch
+    const chime = (t, f, vol = .1) => { tone(f, t, .55, vol); tone(f * 2.01, t, .3, vol * .35); tone(f * 3.98, t, .12, vol * .15); };
+    const chirp = (t, f = 2900, vol = .05) => { tone(f, t, .07, vol, f * 1.45); tone(f * 1.1, t + .085, .06, vol * .8, f * 1.6); };
+    const play = fn => { if (ac()) fn(ctx.currentTime + .005); };
+    return {
+      drink:  () => play(t => { droplet(t, 520, .2); droplet(t + .09, 820, .12); hiss(t, .18, .03, 900, 2500, .8); }),
+      topping: () => play(t => { tone(340, t, .2, .22, 130); hiss(t + .02, .22, .05, 1500, 500, .9);           // soft plop into foam
+                                 droplet(t + .13, 950, .09); droplet(t + .2, 1300, .06); }),                   // …and two bubbles
+      untop:  () => play(t => { tone(900, t, .1, .1, 1600); }),
+      gem:    () => play(t => { const f = pick(PENTA); chime(t, f); }),
+      big:    () => play(t => { const i = Math.floor(Math.random() * 3); [0, 2, 4].forEach((d, n) => chime(t + n * .07, PENTA[i + d], .08)); chirp(t + .25); }),
+      sparkle: () => play(t => { for (let n = 0; n < 8; n++) chime(t + n * .055, PENTA[(n * 3 + 1) % PENTA.length], .06); chirp(t + .5, 3100, .05); chirp(t + .68, 3400, .04); }),
+      pick:   () => play(t => { tone(1568, t, .08, .05); }),
+      remove: () => play(t => { tone(1200, t, .12, .1, 520); }),
+      rustle: () => play(t => { hiss(t, .32, .09, 2200, 6000, 1.6); hiss(t + .1, .25, .05, 3500, 1800, 2); }),
+    };
+  })();
+
+  drinksBox.innerHTML = DRINKS.map((d, k) => `
+    <button class="drink" type="button" data-k="${k}" aria-pressed="false" aria-label="${d.name}"
+            style="left:${d.x}px;top:${d.y}px;animation-delay:${.55 + k * .08}s">
+      <span class="thumb"><img class="fill" src="assets/brew/${d.id}.webp" alt=""></span>
+      <span class="hand lbl">${d.name}<span class="sel-heart" aria-hidden="true"> ♡</span></span>
+    </button>`).join('');
+  // real photos for drink + topping combos we have; anything else falls back to the topping overlay
+  const PHOTOS = { 'iced:whip': 'iced-whip', 'iced:ice': 'iced-ice', 'iced:marsh': 'iced-marsh', 'iced:foam': 'iced-foam',
+                   'latte:whip': 'latte-whip', 'latte:ice': 'latte-ice', 'latte:marsh': 'latte-marsh', 'latte:foam': 'latte-foam',
+                   'coconut:whip': 'coconut-whip', 'coconut:ice': 'coconut-ice', 'coconut:marsh': 'coconut-marsh', 'coconut:foam': 'coconut-foam',
+                   'strawberry:whip': 'strawberry-whip', 'strawberry:ice': 'strawberry-ice', 'strawberry:marsh': 'strawberry-marsh', 'strawberry:foam': 'strawberry-foam' };
+  cupsBox.innerHTML = DRINKS.map(d => `<img class="fill" src="assets/brew/${d.id}.webp" alt="${d.name} in a plastic cup">`).join('')
+    + Object.entries(PHOTOS).map(([k, f]) => `<img class="fill tall" data-combo="${k}" src="assets/brew/${f}.webp" alt="">`).join('');
+  const buttons = [...drinksBox.children], cups = [...cupsBox.children].slice(0, DRINKS.length);
+  const comboImgs = Object.fromEntries([...cupsBox.querySelectorAll('[data-combo]')].map(im => [im.dataset.combo, im]));
+  let shown = null, topping = null;
+  // little burst of hearts, stars and dots from the rim (box px), colours follow the topping
+  const BURST = { ice: ['#7fa23a', '#b5d36a', '#e87e92'], whip: ['#ffffff', '#cfe3a0', '#e87e92'], marsh: ['#f4e3c4', '#d79a52', '#e87e92'],
+                  foam: ['#f49ab0', '#e5577a', '#ffd5df'], none: ['#e87e92', '#7fa23a', '#f7c55b'] };
+  const SHAPES = ['♡', '✦', '•', '♡', '✧', '•'];
+  function burst(kind, y) {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const box = document.getElementById('bigcup'), cols = BURST[kind] || BURST.none;
+    for (let i = 0; i < 16; i++) {
+      const el = document.createElement('span'); el.className = 'burst';
+      el.textContent = SHAPES[i % SHAPES.length];
+      el.style.color = cols[i % cols.length];
+      el.style.fontSize = (18 + Math.random() * 22) + 'px';
+      if (cols[i % cols.length] === '#ffffff') el.style.textShadow = '0 0 2px rgba(120,60,70,.5)';
+      box.appendChild(el);
+      const a = -Math.PI * (.05 + .9 * (i / 15)) + (Math.random() - .5) * .25, d = 130 + Math.random() * 120;
+      const x0 = 256 + Math.cos(a) * 150, y0 = y;
+      const x1 = x0 + Math.cos(a) * d, y1 = y0 + Math.sin(a) * d * .9;
+      el.animate([
+        { transform: `translate(${x0}px, ${y0}px) translate(-50%,-50%) scale(.2) rotate(0deg)`, opacity: 0 },
+        { transform: `translate(${(x0 + x1) / 2}px, ${(y0 + y1) / 2 - 30}px) translate(-50%,-50%) scale(1.1) rotate(${(Math.random() - .5) * 90}deg)`, opacity: 1, offset: .4 },
+        { transform: `translate(${x1}px, ${y1 + 40}px) translate(-50%,-50%) scale(.6) rotate(${(Math.random() - .5) * 200}deg)`, opacity: 0 }
+      ], { duration: 900 + Math.random() * 400, easing: 'cubic-bezier(.2,.7,.4,1)', delay: Math.random() * 90 }).finished.then(() => el.remove());
+    }
+  }
+  function bounce() {
+    for (const el of [cupsBox, tops, document.getElementById('gems')]) { el.classList.remove('bounce'); void el.offsetWidth; el.classList.add('bounce'); }
+  }
+
+  // show the right photo for (drink, topping); quick = same drink, only the topping changed
+  function render(quick) {
+    const d = DRINKS[current], combo = topping && comboImgs[d.id + ':' + topping];
+    const next = combo || cups[current];
+    for (const [t, el] of Object.entries(tLayers || {})) el.classList.toggle('on', !combo && t === topping);
+    if (next === shown) return;
+    const prev = shown; shown = next;
+    for (const el of [prev, next]) if (el) el.classList.toggle('quick', !!quick);
+    if (prev) { prev.classList.remove('on'); prev.classList.add('off'); setTimeout(() => { prev.classList.remove('off', 'quick'); }, 600); }
+    next.classList.remove('off'); void next.offsetWidth; next.classList.add('on');
+  }
+  let tLayers = null;
+
+  let current = -1, touched = false;   // the note keeps its opening question until the first pick
+  let afterChoose = null;   // set by the decorating code
+  function choose(k, first = false) {
+    if (k === current && (touched || first)) return;
+    if (!first) touched = true;
+    const prev = current;
+    current = k;
+    buttons.forEach((b, j) => b.setAttribute('aria-pressed', j === k));
+    const d = DRINKS[k];
+    select.style.left = (d.x + SELECT_OFFSET.x) + 'px';
+    select.style.top = (d.y + SELECT_OFFSET.y) + 'px';
+    placeSelect();
+    render(false);
+    tops.style.setProperty('--ry', d.rim + 'px');
+    tops.style.setProperty('--m', `url("assets/brew/${d.id}.webp")`);
+    if (!first && afterChoose) afterChoose();
+    if (!first) {
+      SFX.drink();
+      setTimeout(() => burst(topping || 'none', d.rim + 20), 250);
+      note.textContent = d.note;
+      note.classList.remove('write'); void note.offsetWidth; note.classList.add('write');
+      oval.classList.remove('pulse'); void oval.offsetWidth; oval.classList.add('pulse');
+    }
+  }
+  const tops = document.getElementById('tops');
+  buttons.forEach((b, k) => b.addEventListener('click', () => choose(k)));
+  // tablet portrait (Figma 768): each drink has its own matrix (desktop frame -> layout), in DRINKS order
+  const T_DRINKS = [[.918, .08, -.08, .918, 77.341, 292.788], [.918, .08, -.08, .918, 57.394, 210.935],
+                    [.918, .08, -.08, .918, 381.075, 143.208], [.918, .08, -.08, .918, 385.903, 72.235]];
+  let layout = null;
+  function placeSelect() {
+    if (layout !== 'T' || current < 0) { select.style.transform = select.style.transformOrigin = ''; return; }
+    select.style.transformOrigin = `${-parseFloat(select.style.left)}px ${-parseFloat(select.style.top)}px`;
+    select.style.transform = `matrix(${T_DRINKS[current].join(',')})`;
+  }
+  function placeDrinks() {
+    buttons.forEach((b, k) => {
+      const d = DRINKS[k], on = layout === 'T';
+      b.style.transformOrigin = on ? `${65 - d.x}px ${60 - d.y}px` : '';
+      b.style.transform = on ? `matrix(${T_DRINKS[k].join(',')})` : '';
+    });
+    placeSelect();
+  }
+
+  // ---- toppings: one at a time; tap the chosen one again to take it off ----
+  // thumbnail centre + size come from the Figma frame (Desktop 27)
+  const TOPPINGS = [
+    // x/y = thumbnail centre, lx/ly = label centre (Figma Desktop 27, latest)
+    { t: 'ice',   name: 'ice cream',       x: 1142.1, y: 228.2, w: 74, h: 58, lx: 1144.6, ly: 262.1, src: 't-icecream', note: 'a scoop of happy!' },
+    { t: 'marsh', name: 'marshmallows',    x: 1274.4, y: 218.9, w: 82, h: 23, lx: 1276.8, ly: 249.5, src: 't-marsh',    note: 'soft & squishy ♡' },
+    { t: 'whip',  name: 'whipped cream',   x: 1154.3, y: 320.6, w: 67, h: 53, lx: 1160.3, ly: 362.8, src: 't-whip',     note: 'cloud on top ~' },
+    { t: 'foam',  name: 'strawberry foam', x: 1290.5, y: 308.5, w: 62, h: 62, lx: 1290.9, ly: 349.2, src: 't-berry',    note: 'pretty in pink!' },
+  ];
+  const tBox = document.getElementById('toppings'), tsel = document.getElementById('tsel');
+  tBox.innerHTML = TOPPINGS.map((t, k) => `
+    <button class="top" type="button" aria-pressed="false" aria-label="${t.name}"
+            style="left:${t.x}px;top:${t.y}px;animation-delay:${.8 + k * .08}s">
+      <span class="thumb" style="width:${t.w}px;height:${t.h}px;top:${48 - t.h / 2}px"><img src="assets/brew/${t.src}.webp" alt=""></span>
+      <span class="hand lbl" style="left:${t.lx - t.x + 65}px;top:${t.ly - t.y + 48}px;bottom:auto;translate:-50% -50%">${t.name}<span class="sel-heart" aria-hidden="true"> ♡</span></span>
+    </button>`).join('');
+  const tButtons = [...tBox.children];
+  tLayers = Object.fromEntries([...tops.children].map(el => [el.dataset.t, el]));
+  function pickTopping(k, forceOn = false) {
+    const t = TOPPINGS[k], off = !forceOn && topping === t.t;
+    if (topping && tLayers[topping]) tLayers[topping].classList.remove('on');
+    topping = off ? null : t.t;
+    if (topping) SFX.topping(); else SFX.untop();
+    render(true);
+    bounce(); burst(topping || 'none', DRINKS[current].rim - 10);
+    tButtons.forEach((b, j) => b.setAttribute('aria-pressed', !off && j === k));
+    if (topping) {
+      tsel.style.left = (t.x - 52) + 'px'; tsel.style.top = ((t.y + t.ly) / 2 - 53) + 'px'; tsel.classList.remove('hide');   // centred on picture + label
+    } else tsel.classList.add('hide');
+    touched = true;
+    note.textContent = topping ? t.note : 'simple & sweet';
+    note.classList.remove('write'); void note.offsetWidth; note.classList.add('write');
+  }
+  // ---- drag a topping from the card and drop it on the cup ----
+  // keyboard (Enter/Space) and a tap on a touch screen still add it; a mouse click on the chosen topping takes it off,
+  // a mouse click on any other topping just wiggles it and says "drag me".
+  const cupBox = document.getElementById('bigcup');
+  let drag = null;
+  // drag ghosts live on <body>; clear any left over (a lost pointerup, a second finger, the window losing focus)
+  function dropGhosts() {
+    document.querySelectorAll('#ghost, .gem-ghost').forEach(g => g.remove());
+    document.querySelectorAll('.top.dragging').forEach(b => b.classList.remove('dragging'));
+    cupBox.classList.remove('drop-ready'); oval.classList.remove('drop-ready');
+  }
+  addEventListener('blur', () => { drag = null; dropGhosts(); });
+  function overCup(x, y) {
+    const r = cupBox.getBoundingClientRect(), o = oval.getBoundingClientRect();
+    return x > Math.max(r.left, o.left) && x < Math.min(r.right, o.right) && y > o.top + o.height * .12 && y < Math.min(r.bottom, innerHeight);
+  }
+  tButtons.forEach((b, k) => {
+    b.querySelector('img').draggable = false;
+    b.addEventListener('pointerdown', e => {
+      if (e.button !== 0) return;
+      dropGhosts();   // a drag that never got its pointerup must not leave a ghost behind
+      drag = { k, b, x0: e.clientX, y0: e.clientY, moved: false, ghost: null };
+      try { b.setPointerCapture(e.pointerId); } catch (err) {}
+    });
+    b.addEventListener('pointermove', e => {
+      if (!drag || drag.b !== b) return;
+      if (!drag.moved && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 6) return;
+      if (!drag.moved) {
+        drag.moved = true; b.classList.add('dragging');
+        const g = document.createElement('div'); g.id = 'ghost';
+        g.innerHTML = `<img src="assets/brew/${TOPPINGS[k].src}.webp" alt="">`;
+        document.body.appendChild(g); drag.ghost = g;
+      }
+      const tilt = Math.max(-18, Math.min(18, (e.clientX - (drag.lx ?? e.clientX)) * 1.5));
+      drag.lx = e.clientX;
+      drag.ghost.style.transform = `translate(${e.clientX}px, ${e.clientY}px) rotate(${tilt}deg) scale(1.05)`;
+      const over = overCup(e.clientX, e.clientY);
+      cupBox.classList.toggle('drop-ready', over); oval.classList.toggle('drop-ready', over);
+    });
+    const end = e => {
+      if (!drag || drag.b !== b) return;
+      const d = drag; drag = null;
+      b.classList.remove('dragging'); cupBox.classList.remove('drop-ready'); oval.classList.remove('drop-ready');
+      if (!d.moved) { d.click = true; return; }
+      b.dataset.justDragged = '1'; setTimeout(() => delete b.dataset.justDragged, 50);
+      const g = d.ghost;
+      if (e.type === 'pointerup' && overCup(e.clientX, e.clientY)) {
+        // fall into the cup
+        const r = cupBox.getBoundingClientRect();
+        const tx = r.left + r.width / 2, ty = r.top + r.height * (DRINKS[current].rim / 683);
+        g.animate([{ transform: g.style.transform, opacity: 1 }, { transform: `translate(${tx}px, ${ty}px) rotate(0deg) scale(.5)`, opacity: 0 }],
+                  { duration: 320, easing: 'cubic-bezier(.5,0,.8,.5)' }).finished.then(() => g.remove());
+        setTimeout(() => pickTopping(k, true), 180);
+      } else {
+        // not on the cup: fly back to the card
+        const r = b.querySelector('.thumb').getBoundingClientRect();
+        g.animate([{ transform: g.style.transform, opacity: 1 }, { transform: `translate(${r.left + r.width / 2}px, ${r.top + r.height / 2}px) scale(.6)`, opacity: .2 }],
+                  { duration: 380, easing: 'cubic-bezier(.3,.8,.4,1)' }).finished.then(() => g.remove());
+      }
+    };
+    b.addEventListener('pointerup', end); b.addEventListener('pointercancel', end); b.addEventListener('lostpointercapture', end);
+    b.addEventListener('click', e => {
+      if (b.dataset.justDragged) return;
+      if (e.detail === 0 || touchy()) { pickTopping(k); return; }   // keyboard, or a tap on a touch screen
+      if (topping === TOPPINGS[k].t) { pickTopping(k); return; }     // tap the chosen one to take it off
+      b.classList.remove('nudge'); void b.offsetWidth; b.classList.add('nudge');
+      note.textContent = 'drag me in ♡';
+      note.classList.remove('write'); void note.offsetWidth; note.classList.add('write');
+    });
+  });
+  choose(1, true);   // matcha latte, as in the design
+
+
+  // ================= decorating =================
+  // the tray's compartments, in % of the tray photo (900×600); kind = what one tap/drop puts on the cup
+  const BINS = [
+    { k: 'pink',   label: 'pink rhinestones', l: 7.5,  t: 11.7, w: 27.3, h: 27.1, note: 'pink sparkle!' },
+    { k: 'heart',  label: 'heart gems',       l: 38.0, t: 11.8, w: 24.5, h: 26.9, note: 'all heart ♡' },
+    { k: 'green',  label: 'green gems',       l: 65.7, t: 11.8, w: 25.9, h: 27.0, note: 'matcha gems!' },
+    { k: 'star',   label: 'silver bead star', l: 8.5,  t: 44.0, w: 38.5, h: 41.5, note: "you're a star ✦" },
+    { k: 'love',   label: 'pink gem heart',   l: 51.5, t: 44.0, w: 38.5, h: 41.5, note: 'so much love ♡' },
+  ];
+  // one gem sprite each (cut from the tray photo); size in cup-box px
+  // per stone: front width/height (fw) and, per angle, sprite width/height (w) and where the base centre sits (ax)
+  const SPRS = {
+    'gem-pink': { fw: 1, 0: { w: .994, ax: .5 }, 30: { w: .952, ax: .458 }, 50: { w: .78, ax: .423 }, 70: { w: .548, ax: .341 } },
+    'gem-heart': { fw: 1.156, 0: { w: 1.149, ax: .5 }, 30: { w: .952, ax: .5 }, 50: { w: .857, ax: .441 }, 70: { w: .607, ax: .349 } },
+    'gem-green': { fw: .688, 0: { w: .702, ax: .5 }, 30: { w: .679, ax: .453 }, 50: { w: .577, ax: .406 }, 70: { w: .393, ax: .346 } } };
+  const SPR_ANG = [0, 30, 50, 70];
+  // whole outlines (one photo per angle, 320px tall): c = how much the photo is squeezed vs the front view
+  const BIG = {
+    'gem-star': { fw: 1.075, 0: { w: 1.072, c: 1 }, 30: { w: .843, c: .779 }, 50: { w: .614, c: .558 }, 70: { w: .334, c: .288 } },
+    'gem-love': { fw: 1.156, 0: { w: 1.151, c: 1 }, 30: { w: 1, c: .865 }, 50: { w: .75, c: .641 }, 70: { w: .422, c: .346 } } };
+  const bigImgs = {};
+  for (const k in BIG) for (const a of SPR_ANG) { const im = new Image(); im.src = `assets/brew/${k}-${a}.webp`; bigImgs[`${k}-${a}`] = im; }
+  const GEM = { pink: { src: 'gem-pink', spr: 'gem-pink', w: 26, h: 26, gc: '#ff9fbd' }, heart: { src: 'gem-heart', spr: 'gem-heart', w: 30, h: 28, gc: '#ff3f9e' },
+                green: { src: 'gem-green-0', spr: 'gem-green', w: 21, h: 30, gc: '#3ee07a' },
+                blove: { src: 'gem-love-0', big: 'gem-love', w: 100, h: 87, gc: '#ff9fbd' },
+                bstar: { src: 'gem-star-0', big: 'gem-star', w: 96, h: 89, gc: '#ffffff' },
+                bead: { src: 'gem-silver', w: 11, h: 11, gc: '#ffffff' }, dot: { src: 'gem-pink', spr: 'gem-pink', w: 13, h: 13, gc: '#ff9fbd' } };
+  const trayEl = document.getElementById('tray'), gemsEl = document.getElementById('gems'), cupEl = document.getElementById('bigcup');
+  const undoBtn = document.getElementById('undoBtn'), clearBtn = document.getElementById('clearBtn'), randomBtn = document.getElementById('randomBtn');
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  trayEl.insertAdjacentHTML('beforeend', BINS.map(b =>
+    `<button class="bin" type="button" aria-pressed="false" aria-label="${b.label}" data-k="${b.k}" style="left:${b.l}%;top:${b.t}%;width:${b.w}%;height:${b.h}%"></button>`).join(''));
+  const binBtns = [...trayEl.querySelectorAll('.bin')];
+
+  // --- where the cup body is: read the plain cup photo's alpha once per drink, row by row (cup-box px, 512×683) ---
+  const BOX_W = 512, BOX_H = 683, bodyCache = {};
+  function body() {
+    const d = DRINKS[current];
+    if (bodyCache[d.id]) return bodyCache[d.id];
+    const img = cups[current];
+    if (!img.naturalWidth) return null;
+    const iw = img.naturalWidth, ih = img.naturalHeight, sc = Math.max(BOX_W / iw, BOX_H / ih);   // object-fit: cover
+    const ox = (BOX_W - iw * sc) / 2, oy = (BOX_H - ih * sc) / 2;
+    const cv = document.createElement('canvas'); cv.width = BOX_W; cv.height = BOX_H;
+    const c = cv.getContext('2d', { willReadFrequently: true }); c.drawImage(img, ox, oy, iw * sc, ih * sc);
+    const a = c.getImageData(0, 0, BOX_W, BOX_H).data, L = new Int16Array(BOX_H).fill(-1), Rr = new Int16Array(BOX_H).fill(-1);
+    let bottom = 0;
+    for (let y = 0; y < BOX_H; y++) {
+      for (let x = 0; x < BOX_W; x++) if (a[(y * BOX_W + x) * 4 + 3] > 200) { L[y] = x; break; }
+      for (let x = BOX_W - 1; x >= 0; x--) if (a[(y * BOX_W + x) * 4 + 3] > 200) { Rr[y] = x; break; }
+      if (L[y] >= 0) bottom = y;
+    }
+    // stickable band: a little under the rim down to just above the base
+    return (bodyCache[d.id] = { L, R: Rr, top: d.rim + 48, bottom: bottom - 26 });
+  }
+  // inside the stickable part of the cup? returns curvature info, or null
+  function fit1(x, y, w) {
+    const b = body(); if (!b) return null;
+    const yy = Math.round(y);
+    if (yy < b.top || yy > b.bottom) return null;
+    const l = b.L[yy] + 3, r = b.R[yy] - 3;
+    if (l < 0 || x - w * .12 < l || x + w * .12 > r) return null;
+    const half = (r - l) / 2, u = Math.max(-.97, Math.min(.97, (x - (l + half)) / half));   // -1 … 1 around the front of the cup
+    return { u, sx: Math.sqrt(Math.max(.06, 1 - u * u)), dim: 1 - .18 * u * u };
+  }
+
+  // a whole outline needs its top and bottom on the cup and must not sit too far round the side
+  function fitG(t, x, y) {
+    const G = GEM[t], f = fit1(x, y, G.w);
+    if (!f || !G.big) return f;
+    const b = body(), y0 = Math.round(y - G.h * .45), y1 = Math.round(y + G.h * .45);
+    if (y0 < b.top || y1 > b.bottom || Math.abs(f.u) > .82) return null;
+    return f;
+  }
+  // the gems' highlight follows the mouse — at most once a frame, only with gems on the cup, never for touch
+  let lightPos = null;
+  addEventListener('pointermove', e => {
+    if (reduceMotion || e.pointerType !== 'mouse' || !gemsEl.firstChild) return;
+    if (!lightPos) requestAnimationFrame(() => {
+      const r = cupsBox.getBoundingClientRect(), nx = ((lightPos.x - r.left) / r.width - .5), ny = ((lightPos.y - r.top) / r.height - .5);
+      gemsEl.style.setProperty('--lx', (32 - Math.max(-1, Math.min(1, nx)) * 14).toFixed(1) + '%');
+      gemsEl.style.setProperty('--ly', (28 - Math.max(-1, Math.min(1, ny)) * 12).toFixed(1) + '%');
+      lightPos = null;
+    });
+    lightPos = { x: e.clientX, y: e.clientY };
+  }, { passive: true });
+
+  // --- state, undo history ---
+  let placed = [], history = [], brush = null, seq = 0;
+  function snapshot() { history.push(placed.map(g => ({ ...g }))); if (history.length > 60) history.shift(); }
+  function syncButtons() { undoBtn.disabled = !history.length; clearBtn.disabled = !placed.length; }
+
+  function gemEl(g, popDelay) {
+    const t = GEM[g.t], f = fit1(g.x, g.y, t.w) || { u: 0, sx: 1, dim: 1 };
+    const el = document.createElement('span');
+    el.className = 'gem' + (g.t === 'bead' || g.t === 'dot' || g.id % 4 ? '' : ' glint'); el.dataset.id = g.id;   // a few twinkle, not all
+    if (t.big) return bigEl(g, t, el, popDelay);
+    if (t.spr) {
+      // real photos of the stone at 0/30/50/70/85°: pick the one matching the cup's curve here,
+      // mirrored on the left half. The flat base stays on the cup, the dome sticks out sideways.
+      const deg = Math.asin(Math.min(1, Math.abs(f.u))) * 180 / Math.PI;
+      const a = SPR_ANG.reduce((b, x) => Math.abs(x - deg) < Math.abs(b - deg) ? x : b, 0), sp = SPRS[t.spr][a];
+      const H = t.w / SPRS[t.spr].fw * 168 / 160, W = H * sp.w, flip = f.u < 0;
+      const left = g.x - (flip ? 1 - sp.ax : sp.ax) * W;
+      const url = `assets/brew/${t.spr}-${a}.webp`;
+      el.style.cssText = `width:${W.toFixed(2)}px;height:${H.toFixed(2)}px;transform:translate(${left.toFixed(2)}px,${(g.y - H / 2 + t.h * .04 * Math.abs(f.u)).toFixed(2)}px);--gd:${(Math.random() * 3).toFixed(2)}s;filter:brightness(${(.88 + .12 * f.dim).toFixed(3)})`;
+      el.style.setProperty('--m', `url("${url}")`); el.style.setProperty('--gc', t.gc);
+      const flare = a <= 50 && g.t !== 'dot' ? '<i class="flare"></i>' : '';
+      el.innerHTML = `<span class="in"><i class="glow"></i><span class="b"><span class="face"${flip ? ' style="scale:-1 1"' : ''}><img src="${url}" alt=""><i class="shine soft"></i>${flare}</span></span></span>`;
+      if (popDelay != null && !reduceMotion)
+        el.querySelector('.in').animate([{ transform: 'scale(0)', opacity: 0 }, { transform: 'scale(1.3)', opacity: 1, offset: .6 }, { transform: 'scale(1)' }],
+                              { duration: 420, delay: popDelay, easing: 'cubic-bezier(.3,1.4,.5,1)', fill: 'backwards' });
+      return el;
+    }
+    el.style.cssText = `width:${t.w}px;height:${t.h}px;transform:translate(${g.x - t.w / 2}px,${g.y - t.h / 2}px) scale(${f.sx.toFixed(3)},1);--gd:${(Math.random() * 3).toFixed(2)}s;filter:brightness(${f.dim.toFixed(3)})`;
+    const url = `assets/brew/${t.src}.webp`;
+    el.style.setProperty('--m', `url("${url}")`); el.style.setProperty('--gc', t.gc);
+    // only the gem photo turns; light, shadow and shine stay fixed to the lamp (top-left)
+    const rot = g.t === 'green' ? ((g.r % 50) + 50) % 50 - 25 : g.r;
+    // the gem has real thickness: toward the sides of the cup we see it in profile, so the face slides
+    // outward off the surface and the darker body of the stone fills the gap (stacked copies, back ones darker).
+    // Seen from a little above, the face also sits a touch lower than its base.
+    const T = t.w * (g.t === 'heart' ? .34 : g.t === 'bead' ? .5 : .42);
+    const fx = T * f.u / f.sx, fy = T * .12 * Math.abs(f.u) + T * .05;     // local px (the element is squeezed by sx)
+    const n = Math.min(6, Math.ceil(Math.hypot(T * f.u, fy) / 1.4));
+    let body = '';
+    for (let i = 0; i < n; i++) {
+      const k = i / n;
+      body += `<img src="${url}" alt="" style="rotate:${rot}deg;translate:${(fx * k).toFixed(2)}px ${(fy * k).toFixed(2)}px;filter:brightness(${(.6 + .4 * k).toFixed(2)}) contrast(.7) saturate(1.9)">`;
+    }
+    const flare = g.t === 'bead' || g.t === 'dot' ? '' : '<i class="flare"></i>';
+    el.innerHTML = `<span class="in"><i class="glow"></i><span class="b">${body}<span class="face" style="translate:${fx.toFixed(2)}px ${fy.toFixed(2)}px"><img src="${url}" alt="" style="rotate:${rot}deg"><i class="shade"></i><i class="shine"></i>${flare}</span></span></span>`;
+    if (popDelay != null && !reduceMotion)
+      el.querySelector('.in').animate([{ transform: 'scale(0) rotate(-40deg)', opacity: 0 }, { transform: 'scale(1.35)', opacity: 1, offset: .6 }, { transform: 'scale(1)' }],
+                            { duration: 420, delay: popDelay, easing: 'cubic-bezier(.3,1.4,.5,1)', fill: 'backwards' });
+    return el;
+  }
+  // The outline is one photo bent round the cup: the photo whose turn matches the cup here, then every
+  // pixel column is moved to where it lands on the curved surface; columns that go round the back are hidden.
+  function bigEl(g, t, el, popDelay) {
+    const b = body(), yy = Math.round(g.y), l = b.L[yy] + 3, r = b.R[yy] - 3, Rad = (r - l) / 2, cx = l + Rad;
+    const u = Math.max(-.97, Math.min(.97, (g.x - cx) / Rad)), th = Math.asin(Math.abs(u)), flip = u < 0;
+    const meta = BIG[t.big], ct = Math.cos(th);
+    const a = SPR_ANG.reduce((best, x) => Math.abs(meta[x].c - ct) < Math.abs(meta[best].c - ct) ? x : best, 0), sp = meta[a];
+    const Hc = t.w / meta.fw * 332 / 320;                 // css height incl. padding
+    const Wc = Hc * sp.w, img = bigImgs[`${t.big}-${a}`];
+    const N = 120, xs = [];
+    for (let i = 0; i <= N; i++) {
+      const d = (i / N - .5) * Wc, s = d / sp.c, ang = th + s / Rad;
+      xs.push(ang > Math.PI / 2 * .97 ? null : Rad * (Math.sin(ang) - Math.sin(th)));
+    }
+    const vals = xs.filter(v => v != null), mn = Math.min(...vals), mx = Math.max(...vals);
+    const outW = mx - mn, dim = 1 - .18 * u * u;
+    const left = flip ? g.x - mx : g.x + mn;
+    el.classList.add('big'); el.classList.remove('glint');
+    el.style.cssText = `width:${outW.toFixed(2)}px;height:${Hc.toFixed(2)}px;transform:translate(${left.toFixed(2)}px,${(g.y - Hc / 2).toFixed(2)}px);filter:brightness(${dim.toFixed(3)})`;
+    el.innerHTML = `<span class="in"><span class="b"><span class="face" style="${flip ? 'scale:-1 1;' : ''}rotate:${flip ? -g.r : g.r}deg"><canvas></canvas></span></span></span>`;
+    const cv = el.querySelector('canvas');
+    const paint = () => {
+      const iw = img.naturalWidth, ih = img.naturalHeight, k = ih / Hc;
+      cv.width = Math.ceil(outW * k); cv.height = ih;
+      const c = cv.getContext('2d');
+      for (let i = 0; i < N; i++) {
+        if (xs[i] == null || xs[i + 1] == null || xs[i + 1] <= xs[i]) continue;
+        const sx0 = i / N * iw, sw = iw / N, dx0 = (xs[i] - mn) * k, dw = (xs[i + 1] - xs[i]) * k;
+        c.drawImage(img, sx0, 0, sw, ih, dx0, 0, dw + .6, ih);
+      }
+      el._hit = (cxp, cyp) => {
+        const rc = cv.getBoundingClientRect(); if (!rc.width) return true;
+        let px = (cxp - rc.left) / rc.width; if (flip) px = 1 - px;
+        const py = (cyp - rc.top) / rc.height;
+        // look around a little so the gaps between beads still count
+        for (const [ox, oy] of [[0, 0], [.03, 0], [-.03, 0], [0, .03], [0, -.03]]) {
+          const X = Math.floor((px + ox) * cv.width), Y = Math.floor((py + oy) * cv.height);
+          if (X >= 0 && Y >= 0 && X < cv.width && Y < cv.height && c.getImageData(X, Y, 1, 1).data[3] > 40) return true;
+        }
+        return false;
+      };
+    };
+    if (img.complete && img.naturalWidth) paint(); else img.addEventListener('load', paint, { once: true });
+    if (popDelay != null && !reduceMotion)
+      el.querySelector('.in').animate([{ transform: 'scale(0)', opacity: 0 }, { transform: 'scale(1.12)', opacity: 1, offset: .6 }, { transform: 'scale(1)' }],
+                            { duration: 480, delay: popDelay, easing: 'cubic-bezier(.3,1.4,.5,1)', fill: 'backwards' });
+    return el;
+  }
+  let selId = null;   // the gem picked on the cup (click), removed with double-click / Delete
+  function draw(newIds) {
+    gemsEl.innerHTML = '';
+    let k = 0;
+    for (const g of placed) {
+      const el = gemEl(g, newIds && newIds.has(g.id) ? (k++) * Math.min(28, 1400 / newIds.size) : null);
+      if (g.id === selId) el.classList.add('sel');
+      gemsEl.appendChild(el);
+    }
+    syncButtons();
+  }
+
+  // one tap / drop = one gem, or a whole star / heart outline for the bead compartments
+  function shapeAt(kind, x, y) {
+    const out = [], rot = (Math.random() - .5) * 24 * Math.PI / 180;
+    const put = (t, px, py) => {
+      const dx = px - x, dy = py - y, rx = x + dx * Math.cos(rot) - dy * Math.sin(rot), ry = y + dx * Math.sin(rot) + dy * Math.cos(rot);
+      if (fit1(rx, ry, GEM[t].w)) out.push({ t, x: rx, y: ry, r: Math.round(Math.random() * 360) });
+    };
+    if (kind === 'star') {
+      if (fitG('bstar', x, y)) out.push({ t: 'bstar', x, y, r: Math.round((Math.random() - .5) * 20) });
+    } else if (kind === 'oldstar') {
+      const R = 46, pts = [];
+      for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? R * .45 : R; pts.push([x + Math.cos(a) * r, y + Math.sin(a) * r]); }
+      for (let i = 0; i < 10; i++) {
+        const [x0, y0] = pts[i], [x1, y1] = pts[(i + 1) % 10], n = Math.max(2, Math.round(Math.hypot(x1 - x0, y1 - y0) / 11.5));
+        for (let j = 0; j < n; j++) put('bead', x0 + (x1 - x0) * j / n, y0 + (y1 - y0) * j / n);
+      }
+    } else if (kind === 'love') {
+      if (fitG('blove', x, y)) out.push({ t: 'blove', x, y, r: Math.round((Math.random() - .5) * 20) });
+    } else if (kind === 'oldlove') {
+      const n = 22, S = 2.9;
+      for (let i = 0; i < n; i++) {
+        const t = i / n * Math.PI * 2, hx = 16 * Math.sin(t) ** 3, hy = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+        put('dot', x + hx * S, y + hy * S + 4);
+      }
+    } else {
+      if (fit1(x, y, GEM[kind].w)) out.push({ t: kind, x, y, r: kind === 'heart' ? Math.round((Math.random() - .5) * 40) : Math.round(Math.random() * 360) });
+    }
+    return out;
+  }
+  function addAt(kind, x, y) {
+    const items = shapeAt(kind, x, y);
+    if (!items.length) { say('on the cup ♡'); return false; }
+    snapshot();
+    const ids = new Set();
+    let k = 0;
+    for (const g of items) { g.id = ++seq; ids.add(g.id); placed.push(g); gemsEl.appendChild(gemEl(g, (k++) * 28)); }
+    syncButtons();
+    if (kind === 'star' || kind === 'love') SFX.big(); else SFX.gem();
+    if (kind === 'star' || kind === 'love') burstAt(x, y, kind === 'star' ? ['#e9eef4', '#f7c55b', '#ffffff'] : ['#f49ab0', '#e5577a', '#ffd5df']);
+    return true;
+  }
+  // keep the note inside the felt bubble: a long line breaks onto two (at " · " or the space nearest
+  // the middle) instead of shrinking; only if a half is still too wide does the type get smaller
+  let fitting = false;
+  function fitNote() {
+    if (fitting) return; fitting = true;
+    // portrait: the bubble is drawn smaller, so the words are set bigger and break onto two lines sooner
+    const port = stage.classList.contains('port'), max = port ? 230 : 262, t = note.textContent.replace(/\n/g, ' ');
+    note.style.fontSize = port ? '40px' : ''; note.style.lineHeight = ''; note.textContent = t;
+    if (note.scrollWidth > max) {
+      let i = t.indexOf(' · ');
+      let two = i > 0 ? t.slice(0, i) + '\n' + t.slice(i + 3) : null;
+      if (!two) {
+        const mid = t.length / 2; let best = -1;
+        for (let j = 0; j < t.length; j++) if (t[j] === ' ' && (best < 0 || Math.abs(j - mid) < Math.abs(best - mid))) best = j;
+        if (best > 0) two = t.slice(0, best) + '\n' + t.slice(best + 1);
+      }
+      if (two) { note.textContent = two; note.style.lineHeight = '1.05'; note.style.fontSize = port ? '38px' : '28px'; }
+      if (note.scrollWidth > max) note.style.fontSize = Math.max(20, parseFloat(getComputedStyle(note).fontSize) * max / note.scrollWidth) + 'px';
+    }
+    queueMicrotask(() => fitting = false);
+  }
+  new MutationObserver(fitNote).observe(note, { childList: true, characterData: true, subtree: true });
+  document.fonts && document.fonts.ready.then(fitNote);
+  function say(t) { note.textContent = t; note.classList.remove('write'); void note.offsetWidth; note.classList.add('write'); touched = true; }
+  function burstAt(x, y, cols) {
+    if (reduceMotion) return;
+    for (let i = 0; i < 8; i++) {
+      const el = document.createElement('span'); el.className = 'burst'; el.textContent = i % 2 ? '✦' : '✧';
+      el.style.color = cols[i % cols.length]; el.style.fontSize = (14 + Math.random() * 12) + 'px'; el.style.textShadow = '0 0 3px rgba(120,60,70,.35)';
+      gemsEl.appendChild(el);
+      const a = i / 8 * Math.PI * 2, d = 50 + Math.random() * 40;
+      el.animate([{ transform: `translate(${x}px,${y}px) translate(-50%,-50%) scale(.2)`, opacity: 0 },
+                  { transform: `translate(${x + Math.cos(a) * d * .6}px,${y + Math.sin(a) * d * .6}px) translate(-50%,-50%) scale(1.1)`, opacity: 1, offset: .4 },
+                  { transform: `translate(${x + Math.cos(a) * d}px,${y + Math.sin(a) * d}px) translate(-50%,-50%) scale(.4)`, opacity: 0 }],
+                 { duration: 750, easing: 'cubic-bezier(.2,.7,.4,1)' }).finished.then(() => el.remove());
+    }
+  }
+
+  // screen point -> cup-box px (the cup only floats a few px, so the box rect is close enough)
+  function toBox(cx, cy) {
+    const r = cupsBox.getBoundingClientRect(), k = r.width / BOX_W;
+    return { x: (cx - r.left) / k, y: (cy - r.top) / k };
+  }
+
+  // --- pick a compartment (tap) or drag a gem out of it ---
+  function setBrush(k) {
+    brush = brush === k ? null : k;
+    binBtns.forEach(b => b.setAttribute('aria-pressed', b.dataset.k === brush));
+    cupEl.classList.toggle('decorating', !!brush);
+    if (brush) { SFX.pick(); say(BINS.find(b => b.k === brush).note + ' tap the cup'); }
+  }
+  function ghostFor(kind) {
+    const g = document.createElement('div'); g.className = 'gem-ghost';
+    const k = cupsBox.getBoundingClientRect().width / BOX_W;
+    if (kind === 'star' || kind === 'love') {
+      const G = GEM[kind === 'star' ? 'bstar' : 'blove'];
+      g.innerHTML = `<img src="assets/brew/${G.src}.webp" alt="" style="left:${-G.w * k / 2}px;top:${-G.h * k / 2}px;width:${G.w * k}px;height:${G.h * k}px">`;
+    } else if (kind === 'love') {
+      // a small preview of the outline
+      const pts = [], t0 = kind === 'star' ? 'bead' : 'dot';
+      if (kind === 'star') for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 20 : 44; pts.push([Math.cos(a) * r, Math.sin(a) * r]); }
+      else for (let i = 0; i < 18; i++) { const t = i / 18 * Math.PI * 2; pts.push([16 * Math.sin(t) ** 3 * 2.9, -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * 2.9]); }
+      const G = GEM[t0];
+      g.innerHTML = pts.map(([px, py]) => `<img src="assets/brew/${G.src}.webp" alt="" style="left:${(px - G.w / 2) * k}px;top:${(py - G.h / 2) * k}px;width:${G.w * k}px;height:${G.h * k}px">`).join('');
+    } else {
+      const G = GEM[kind];
+      g.innerHTML = `<img src="assets/brew/${G.src}.webp" alt="" style="left:${-G.w * k * .75}px;top:${-G.h * k * .75}px;width:${G.w * k * 1.5}px;height:${G.h * k * 1.5}px">`;
+    }
+    document.body.appendChild(g); return g;
+  }
+  binBtns.forEach(b => {
+    let d = null;
+    b.addEventListener('pointerdown', e => { if (e.button !== 0) return; dropGhosts(); d = { x0: e.clientX, y0: e.clientY, moved: false }; try { b.setPointerCapture(e.pointerId); } catch (err) {} });
+    b.addEventListener('pointermove', e => {
+      if (!d) return;
+      if (!d.moved && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 6) return;
+      if (!d.moved) { d.moved = true; d.g = ghostFor(b.dataset.k); }
+      d.g.style.transform = `translate(${e.clientX}px,${e.clientY}px)`;
+      const p = toBox(e.clientX, e.clientY);
+      cupEl.classList.toggle('drop-ready', !!fit1(p.x, p.y, 10));
+    });
+    const end = e => {
+      if (!d) return; const dd = d; d = null; cupEl.classList.remove('drop-ready');
+      if (!dd.moved) return;
+      b.dataset.justDragged = '1'; setTimeout(() => delete b.dataset.justDragged, 50);
+      if (dd.g) dd.g.remove();
+      if (e.type === 'pointerup') {
+        const p = toBox(e.clientX, e.clientY);
+        if (fit1(p.x, p.y, 10)) { if (addAt(b.dataset.k, p.x, p.y)) say(BINS.find(x => x.k === b.dataset.k).note); }
+        else say('drop it on the cup ♡');
+      }
+    };
+    b.addEventListener('pointerup', end); b.addEventListener('pointercancel', end); b.addEventListener('lostpointercapture', end);
+    b.addEventListener('click', () => { if (!b.dataset.justDragged) setBrush(b.dataset.k); });
+  });
+
+  // tap the cup with a compartment picked = place; tap a gem = take it off
+  cupsBox.addEventListener('click', e => {
+    if (!brush) return;
+    const p = toBox(e.clientX, e.clientY); addAt(brush, p.x, p.y);
+  });
+  // gems on the cup: drag to move, click to select, double-click (or Delete) to remove;
+  // on a touch screen a second tap on the picked gem removes it
+  let gDrag = null, eatClick = false;
+  const gemAt = e => { let el = e.target.closest('.gem'); if (el && el._hit && !el._hit(e.clientX, e.clientY)) el = null; return el; };
+  function pickGem(id) {
+    selId = id;
+    gemsEl.querySelectorAll('.gem.sel').forEach(x => x.classList.remove('sel'));
+    if (id != null) gemsEl.querySelector(`.gem[data-id="${id}"]`)?.classList.add('sel');
+  }
+  function removeGem(id) {
+    const el = gemsEl.querySelector(`.gem[data-id="${id}"]`); if (!el) return;
+    snapshot();
+    placed = placed.filter(g => g.id !== id); if (selId === id) selId = null;
+    SFX.remove();
+    if (reduceMotion) draw(); else el.animate([{ opacity: 1 }, { opacity: 0, transform: el.style.transform + ' scale(.2)' }], { duration: 200 }).finished.then(() => draw());
+    syncButtons(); say('bye bye gem ✦');
+  }
+  function redrawGem(g) {
+    const old = gemsEl.querySelector(`.gem[data-id="${g.id}"]`), el = gemEl(g, null);
+    if (g.id === selId) el.classList.add('sel');
+    old ? old.replaceWith(el) : gemsEl.appendChild(el);
+  }
+  gemsEl.addEventListener('pointerdown', e => {
+    const el = gemAt(e); if (!el || e.button !== 0) return;
+    const g = placed.find(x => x.id === +el.dataset.id); if (!g) return;
+    e.preventDefault(); e.stopPropagation();
+    const p = toBox(e.clientX, e.clientY);
+    gDrag = { g, sx: e.clientX, sy: e.clientY, dx: g.x - p.x, dy: g.y - p.y, moved: false };
+  });
+  addEventListener('pointermove', e => {
+    if (!gDrag) return;
+    if (!gDrag.moved) {
+      if (Math.hypot(e.clientX - gDrag.sx, e.clientY - gDrag.sy) < 4) return;
+      gDrag.moved = true; snapshot(); pickGem(gDrag.g.id); cupEl.classList.add('dragging');
+    }
+    const p = toBox(e.clientX, e.clientY), nx = p.x + gDrag.dx, ny = p.y + gDrag.dy, g = gDrag.g;
+    // only follow the pointer while the gem can sit there; at the edge it just stops
+    if (fitG(g.t, nx, ny)) { g.x = nx; g.y = ny; if (!gDrag.raf) gDrag.raf = requestAnimationFrame(() => { if (gDrag) gDrag.raf = 0; redrawGem(g); }); }
+  });
+  addEventListener('pointerup', () => {
+    if (!gDrag) return;
+    if (gDrag.moved) { eatClick = true; setTimeout(() => eatClick = false, 0); cupEl.classList.remove('dragging'); syncButtons(); }
+    gDrag = null;
+  });
+  gemsEl.addEventListener('click', e => {
+    if (eatClick) return;
+    const el = gemAt(e);
+    if (!el) { pickGem(null); if (brush) { const p = toBox(e.clientX, e.clientY); addAt(brush, p.x, p.y); } return; }
+    e.stopPropagation();
+    if (selId !== +el.dataset.id) { pickGem(+el.dataset.id); say(touchy() ? 'drag to move · tap again to remove' : 'drag to move · double-click to remove'); }
+    else if (touchy()) removeGem(+el.dataset.id);
+  });
+  gemsEl.addEventListener('dblclick', e => {
+    const el = gemAt(e); if (!el) return;
+    e.stopPropagation(); removeGem(+el.dataset.id);
+  });
+  addEventListener('keydown', e => {
+    if (selId != null && (e.key === 'Delete' || e.key === 'Backspace') && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); removeGem(selId); }
+    if (e.key === 'Escape') pickGem(null);
+  });
+  // clicking anywhere off the gems drops the selection
+  addEventListener('pointerdown', e => { if (selId != null && !e.target.closest('.gem')) pickGem(null); });
+
+  // --- surprise me: a fresh design in one of a few real-cup layouts ---
+  // (learnt from photos of bedazzled cups: an even polka scatter with a star or two, a gem garland under
+  //  the rim over a staggered grid, a single rainbow row with a few gems, or the full-glam version)
+  randomBtn.addEventListener('click', () => {
+    const b = body(); if (!b) return;
+    snapshot();
+    placed = []; const ids = new Set(), rand = Math.random, pick = a => a[Math.floor(rand() * a.length)];
+    const row = y => { const yy = Math.round(y), l = b.L[yy] + 3, r = b.R[yy] - 3; return { cx: (l + r) / 2, R: (r - l) / 2 }; };
+    // positions go round the cup evenly: spaced by angle, so they bunch up toward the sides like on a real cup
+    const atAng = (phi, y) => row(y).cx + row(y).R * Math.sin(phi);
+    const outlines = [];
+    const inOutline = (x, y, pad) => outlines.some(o => Math.abs(x - o.x) < o.w / 2 + pad && Math.abs(y - o.y) < o.h / 2 + pad);
+    const clash = (t, x, y, gap) => placed.some(g => !GEM[g.t].big && Math.hypot(g.x - x, g.y - y) < (GEM[g.t].w + GEM[t].w) / 2 + gap);
+    const add = (t, x, y, r) => {
+      if (!fitG(t, x, y)) return false;
+      const g = { t, x, y, r: r ?? (t === 'heart' ? Math.round((rand() - .5) * 30) : 0), id: ++seq };
+      placed.push(g); ids.add(g.id); return true;
+    };
+    const outline = (kind, x, y) => {
+      const t = kind === 'star' ? 'bstar' : 'blove';
+      if (inOutline(x, y, 20) || !add(t, x, y, Math.round((rand() - .5) * 24))) return;
+      outlines.push({ x, y, w: GEM[t].w, h: GEM[t].h });
+    };
+    // a row right round the cup at height y; seq = the stones to repeat
+    // we look down on the cup a little, so a ring round it is an ellipse like the rim: the front of the
+    // ring sits lower than its sides (rounder further down, the base is seen more from above than the rim)
+    const tilt = y => { const f = Math.max(0, Math.min(1, (y - b.top) / (b.bottom - b.top))); return .16 + .1 * f; };
+    const ringY = (phi, y, anchor) => { const e = row(y).R * tilt(y); return anchor === 'front' ? y - e * (1 - Math.cos(phi)) : y + e * Math.cos(phi); };
+    const ring = (y, seqT, gap, anchor = 'side') => {
+      const { R } = row(y), w = GEM[seqT[0]].w, step = (w + gap) / R;
+      const n = Math.floor(1.52 / step), off = (rand() - .5) * step * .5;   // all the way round to the cup's edge
+      for (let i = -n; i <= n; i++) {
+        const phi = i * step + off, yy = ringY(phi, y, anchor);
+        const t = seqT[((i % seqT.length) + seqT.length) % seqT.length], x = atAng(phi, yy);
+        if (!inOutline(x, yy, 4)) add(t, x, yy);
+      }
+    };
+    // even scatter: random tries, kept only if nothing is too close (no clumps, no big holes)
+    const scatter = (want, y0, y1, mix, gap) => {
+      for (let n = 0, tries = 0; n < want && tries < 900; tries++) {
+        const y = y0 + rand() * (y1 - y0), phi = (rand() * 2 - 1) * 1.2, x = atAng(phi, y);
+        let t = 'pink', q = rand(); for (const [k, pr] of mix) { if (q < pr) { t = k; break; } q -= pr; }
+        if (inOutline(x, y, 6) || clash(t, x, y, gap)) continue;
+        if (add(t, x, y)) n++;
+      }
+    };
+    // staggered grid like the gem rows on a glam cup, with a little wobble
+    const grid = (y0, y1, mix, dy, dphi) => {
+      let k = 0;
+      for (let y = y0; y <= y1; y += dy, k++) {
+        for (let phi = -1.25 + (k % 2) * dphi / 2; phi <= 1.25; phi += dphi) {
+          const ph = phi + (rand() - .5) * .08, yy = ringY(ph, y, 'side') + (rand() - .5) * 6, x = atAng(ph, yy);
+          let t = 'pink', q = rand(); for (const [kk, pr] of mix) { if (q < pr) { t = kk; break; } q -= pr; }
+          if (!inOutline(x, yy, 6) && !clash(t, x, yy, 4)) add(t, x, yy);
+        }
+      }
+    };
+    const H = b.bottom - b.top, top = b.top + 6, bot = b.bottom - 8;
+    const style = pick(['polka', 'garland', 'rainbow', 'glam']);
+    const allMix = [['pink', .42], ['heart', .3], ['green', .28]];
+    if (style === 'polka') {
+      // one or two outlines off to the sides at different heights, even polka dots round them
+      const k = rand() < .5 ? 'star' : 'love';
+      outline(k, atAng(-.35 - rand() * .2, top + H * .3), top + H * (.22 + rand() * .12));
+      if (rand() < .7) outline(rand() < .7 ? k : (k === 'star' ? 'love' : 'star'), atAng(.25 + rand() * .2, top + H * .7), top + H * (.62 + rand() * .12));
+      scatter(18 + Math.floor(rand() * 6), top, bot, allMix, 16);
+    } else if (style === 'garland') {
+      // a dense band of tiny gems under the rim, then a staggered grid below
+      ring(top, ['dot'], 2);
+      ring(top + 36, ['pink', 'heart'], 4);
+      grid(top + 80, bot - 60, [['pink', .35], ['heart', .4], ['green', .25]], 58, .52);
+      ring(bot, ['dot'], 2, 'front');
+    } else if (style === 'rainbow') {
+      // one neat repeating row under the rim, a few gems scattered loosely below
+      ring(top, pick([['pink', 'green', 'heart'], ['pink', 'green'], ['heart', 'pink']]), 3);
+      scatter(7 + Math.floor(rand() * 4), top + 40, bot, allMix, 40);
+    } else {
+      // full glam: rows top and bottom, an outline or two, gems everywhere else
+      ring(top, ['dot'], 2);
+      ring(bot, ['dot'], 2, 'front');
+      outline('star', atAng(.15 + rand() * .3, top + H * .5), top + H * (.42 + rand() * .2));
+      if (rand() < .6) outline('love', atAng(-.45 - rand() * .2, top + H * .3), top + H * (.25 + rand() * .1));
+      scatter(26, top + 26, bot - 24, allMix, 9);
+    }
+    draw(ids); bounce(); SFX.sparkle();
+    burstAt(256, b.top + H / 2, ['#f49ab0', '#58d156', '#ffffff', '#e5577a']);
+    say('bedazzled! ✦');
+  });
+  // the call bell: ding! (the share screen comes next)
+  const serveBtn = document.getElementById('serveBtn');
+  let audio = null;
+  function dingSound() {
+    try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      const t = audio.currentTime;
+      for (const [f, v] of [[2093, .12], [4186, .04], [2637, .05]]) {
+        const o = audio.createOscillator(), g = audio.createGain();
+        o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + 1.2);
+        o.connect(g).connect(audio.destination); o.start(t); o.stop(t + 1.25);
+      }
+    } catch (e) {}
+  }
+  serveBtn.addEventListener('click', () => {
+    serveBtn.classList.remove('ding'); void serveBtn.offsetWidth; serveBtn.classList.add('ding');
+    dingSound();
+    say(placed.length ? 'order up! ♡' : 'ding! order up ♡');
+    setTimeout(enterServe, 650);
+  });
+
+  // ================= serve: receipt, note, send =================
+  // where share links point: the claude.ai artifact when the page runs there, otherwise this page's own address (e.g. GitHub Pages)
+  const ARTIFACT_URL = /claude\.ai$|claudeusercontent\.com$/.test(location.hostname) || location.protocol === 'file:'
+    ? 'https://claude.ai/artifact/Cyi4xXYXJDRmm7d8HHvw5b' : location.origin + location.pathname;
+  const rcItems = document.getElementById('rcItems'), rcMeta = document.getElementById('rcMeta');
+  const rcTo = document.getElementById('rcTo'), rcMsg = document.getElementById('rcMsg'), rcFrom = document.getElementById('rcFrom');
+  const rcCount = document.getElementById('rcCount'), sealBtn = document.getElementById('sealBtn'), sealLbl = document.getElementById('sealLbl');
+  const toast = document.getElementById('toast'), toastT = document.getElementById('toastT'), toastS = document.getElementById('toastS');
+  const rcpt = document.getElementById('rcpt'), againBtn = document.getElementById('againBtn');
+  const dbP = (window.claude && window.claude.use) ? window.claude.use('db').catch(() => null) : Promise.resolve(null);
+  let orderNo = String(1000 + Math.floor(Math.random() * 9000)), orderAt = Date.now(), sentId = null, mode = 'brew';
+
+  document.getElementById('rcBar').innerHTML = [2,1,3,1,1,2,4,1,2,1,3,2,1,1,2,3,1,2,1,4,1,2,2,1,3,1,1,2,1,3,2,1,2,1,1,3,1,2,4,1,1,2]
+    .map((w, i) => `<i style="width:${w}px;${i % 2 ? 'background:none' : ''}"></i>`).join('');
+  function fmtDate(ms) {
+    const d = new Date(ms), M = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+    return `${d.getDate()} ${M[d.getMonth()]} ${d.getFullYear()} · ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  }
+  const plural = (n, a) => n + ' ' + a + (n === 1 ? '' : 's');
+  function fillReceipt() {
+    rcMeta.textContent = ''; rcMeta.append('ORDER #' + orderNo, document.createElement('br'), fmtDate(orderAt));
+    const rows = [[`1 × ${DRINKS[current].name}`, '♡', '']];
+    const tp = topping && TOPPINGS.find(t => t.t === topping);
+    if (tp) rows.push([`+ ${tp.name}`, '♡', 'sub']);
+    const small = placed.filter(g => !GEM[g.t].big).length, stars = placed.filter(g => g.t === 'bstar').length, loves = placed.filter(g => g.t === 'blove').length;
+    if (small) rows.push([`+ ${plural(small, 'rhinestone')}`, '✦', 'sub']);
+    if (stars) rows.push([`+ ${plural(stars, 'silver star')}`, '✦', 'sub']);
+    if (loves) rows.push([`+ ${plural(loves, 'pink heart')}`, '✦', 'sub']);
+    if (rows.length === 1) rows.push(['+ just as it is', '♡', 'sub']);
+    rcItems.replaceChildren(...rows.map(([a, b, c]) => {
+      const r = document.createElement('div'); r.className = 'rc-row ' + c;
+      const x = document.createElement('span'), y = document.createElement('span'); x.textContent = a; y.textContent = b;
+      r.append(x, y); return r;
+    }));
+    rcItems.style.cssText = 'display:flex;flex-direction:column;gap:10px';
+  }
+  rcMsg.addEventListener('input', () => {
+    // three lines at most
+    while (rcMsg.scrollHeight > rcMsg.clientHeight + 2 && rcMsg.value.length) rcMsg.value = rcMsg.value.slice(0, -1);
+    rcCount.textContent = rcMsg.value.length + '/80';
+  });
+  rcMsg.addEventListener('keydown', e => { if (e.key === 'Enter' && rcMsg.value.split('\n').length >= 3) e.preventDefault(); });
+  for (const el of [rcTo, rcMsg, rcFrom]) el.addEventListener('input', () => { if (sentId) { sentId = null; toast.classList.remove('on'); } });
+  rcTo.addEventListener('input', () => { if (rcTo.value.trim()) say('aww, ' + rcTo.value.trim() + ' is lucky ♡'); });
+
+  function enterServe() {
+    if (mode !== 'brew') return;
+    mode = 'serve';
+    pickGem(null); if (brush) setBrush(brush);
+    orderAt = Date.now(); fillReceipt();
+    stage.classList.add('serving');
+    // on a phone the keyboard would jump up over the receipt: let them tap the field themselves
+    setTimeout(() => { say("who's this for? ♡"); if (!touchy()) try { rcTo.focus({ preventScroll: true }); } catch (e) {} }, 1300);
+  }
+  // back to the cup picker, in place: receipt, seal and button leave, the cup and plate glide back
+  // to the middle and the menu, toppings, tray and bell slide in again (a fresh, empty cup)
+  function backToBrew(line) {
+    if (mode === 'brew') return;
+    mode = 'brew'; sentId = null;
+    toast.classList.remove('on');
+    stage.classList.remove('serving', 'friend', 'closed');
+    setTab('drink');
+    try { if (location.hash) window.history.replaceState(null, '', location.pathname); } catch (e) {}
+    setTimeout(() => {
+      sealLbl.innerHTML = 'send to a<br>friend ♡';
+      for (const el of [rcTo, rcMsg, rcFrom]) { el.readOnly = false; el.value = ''; }
+      rcTo.placeholder = "who's the lucky one?"; rcMsg.placeholder = 'write something sweet…'; rcFrom.placeholder = 'your name';
+      rcCount.textContent = '0/80';
+      orderNo = String(1000 + Math.floor(Math.random() * 9000));
+    }, 700);
+    // the cup is emptied as it travels: gems pop off, the topping comes off
+    const gone = [...gemsEl.querySelectorAll('.gem')];
+    gone.forEach((el, i) => reduceMotion ? 0 : el.animate([{ opacity: 1 }, { opacity: 0, transform: el.style.transform + ' scale(.2)' }],
+      { duration: 260, delay: Math.min(500, i * 12), fill: 'forwards', easing: 'ease-in' }));
+    setTimeout(() => {
+      placed = []; history.length = 0; selId = null; draw();
+      if (topping) { if (tLayers[topping]) tLayers[topping].classList.remove('on'); topping = null; render(true);
+        tsel.classList.add('hide'); tButtons.forEach(b => b.setAttribute('aria-pressed', 'false')); }
+    }, reduceMotion ? 0 : 520);
+    setTimeout(() => say(line || 'another one? ♡'), 900);
+  }
+  againBtn.addEventListener('click', () => backToBrew('another one? ♡'));
+
+  function showToast(title, sub, sticky) {
+    toastT.textContent = title; toastS.textContent = sub;
+    toast.classList.remove('on'); void toast.offsetWidth; toast.classList.add('on');
+    clearTimeout(showToast.t); if (!sticky) showToast.t = setTimeout(() => toast.classList.remove('on'), 4500);
+  }
+  function makeId() { const a = 'abcdefghijkmnpqrstuvwxyz23456789'; let s = ''; for (let i = 0; i < 8; i++) s += a[Math.floor(Math.random() * a.length)]; return s; }
+
+  sealBtn.addEventListener('click', async () => {
+    if (mode === 'friend-closed') return openOrder();
+    if (mode === 'friend') { backToBrew('your turn! ♡'); return; }
+    if (mode !== 'serve') return;
+    sealBtn.classList.remove('press'); void sealBtn.offsetWidth; sealBtn.classList.add('press');
+    if (!rcTo.value.trim()) {
+      const f = document.getElementById('fTo'); f.classList.remove('nudge'); void f.offsetWidth; f.classList.add('nudge');
+      say("who's this for? ♡"); rcTo.focus(); return;
+    }
+    // the whole order (drink, topping, every gem, the note) is packed into the link itself:
+    // no database, nothing to sign in to — whoever opens the link sees the cup
+    const order = {
+      no: orderNo, at: orderAt, d: DRINKS[current].id, t: topping || '',
+      g: placed.map(g => [g.t, g.x, g.y, g.r || 0]),
+      to: rcTo.value.trim().slice(0, 20), msg: rcMsg.value.slice(0, 80), from: rcFrom.value.trim().slice(0, 20),
+    };
+    const link = ARTIFACT_URL + '#cup-' + packOrder(order);
+    // copy while the click still counts as the person's own action
+    let copied = false;
+    try { await navigator.clipboard.writeText(link); copied = true; } catch (e) {}
+    sentId = 'sent';
+    showToast(copied ? 'link copied! ✦' : 'here is your link ✦', copied ? 'paste it to your friend' : link, !copied);
+    say("aww, they'll love it ♡");
+    burstAt(256, 300, ['#f49ab0', '#e5788c', '#ffffff']);
+  });
+
+  // ---- order <-> link: bytes, written with a-z and 2-7 only (base32), so the link stays a plain #name ----
+  const B32 = 'abcdefghijklmnopqrstuvwxyz234567', GEM_KEYS = Object.keys(GEM);
+  function b32enc(bytes) {
+    let out = '', buf = 0, bits = 0;
+    for (const v of bytes) { buf = (buf << 8) | v; bits += 8; while (bits >= 5) { out += B32[(buf >> (bits - 5)) & 31]; bits -= 5; } buf &= (1 << bits) - 1; }
+    return bits ? out + B32[(buf << (5 - bits)) & 31] : out;
+  }
+  function b32dec(str) {
+    const out = []; let buf = 0, bits = 0;
+    for (const ch of str) { const v = B32.indexOf(ch); if (v < 0) throw new Error('bad link'); buf = (buf << 5) | v; bits += 5;
+      if (bits >= 8) { out.push((buf >> (bits - 8)) & 255); bits -= 8; } buf &= (1 << bits) - 1; }
+    return Uint8Array.from(out);
+  }
+  function packOrder(o) {
+    const b = [], u16 = v => b.push((v >> 8) & 255, v & 255);
+    const str = t => { const e = new TextEncoder().encode(t); u16(e.length); b.push(...e); };
+    b.push(1, Math.max(0, DRINKS.findIndex(d => d.id === o.d)), o.t ? TOPPINGS.findIndex(t => t.t === o.t) : 255);
+    u16((+o.no || 0) % 65536);
+    const m = Math.floor(o.at / 60000); b.push((m >>> 24) & 255, (m >>> 16) & 255, (m >>> 8) & 255, m & 255);
+    const g = o.g.filter(x => GEM_KEYS.includes(x[0])).slice(0, 255); b.push(g.length);
+    for (const [t, x, y, r] of g) { b.push(GEM_KEYS.indexOf(t)); u16(Math.max(0, Math.round(x * 10))); u16(Math.max(0, Math.round(y * 10))); b.push(Math.round((((r % 360) + 360) % 360) / 360 * 255)); }
+    str(o.to); str(o.msg); str(o.from);
+    return b32enc(b);
+  }
+  function unpackOrder(code) {
+    const b = b32dec(code); let i = 0;
+    const u8 = () => { if (i >= b.length) throw new Error('short link'); return b[i++]; }, u16 = () => (u8() << 8) | u8();
+    const str = () => { const n = u16(); if (i + n > b.length) throw new Error('short link'); const t = new TextDecoder().decode(b.slice(i, i + n)); i += n; return t; };
+    if (u8() !== 1) throw new Error('unknown link');
+    const di = u8(), ti = u8(), no = u16(), m = ((u8() << 24) >>> 0) + (u8() << 16) + (u8() << 8) + u8();
+    const g = []; for (let n = u8(); n > 0; n--) { const t = GEM_KEYS[u8()], x = u16() / 10, y = u16() / 10, r0 = u8() / 255 * 360; if (t) g.push([t, x, y, r0 > 180 ? r0 - 360 : r0]); }
+    const to = str(), msg = str(), from = str();
+    return { no: String(no).padStart(4, '0'), at: m * 60000, d: (DRINKS[di] || DRINKS[0]).id, t: ti === 255 ? '' : (TOPPINGS[ti] || {}).t || '',
+             g, to: to.slice(0, 20), msg: msg.slice(0, 80), from: from.slice(0, 20) };
+  }
+
+  // ---- a friend opens a shared order: #order-<id> ----
+  async function loadOrder(id, packed) {
+    mode = 'friend-closed';
+    stage.classList.add('instant', 'serving', 'friend', 'closed');
+    sealLbl.innerHTML = 'open<br>me ♡';
+    requestAnimationFrame(() => requestAnimationFrame(() => stage.classList.remove('instant')));
+    say('psst… one sec ♡');
+    let o = null;
+    if (packed) { try { o = unpackOrder(packed); } catch (e) {} }   // new links carry the order themselves
+    else {                                                            // older links point at a saved order
+      const db = await dbP;
+      try { const snap = db && await db.doc('orders/' + id).get(); if (snap && snap.exists) o = snap.data(); } catch (e) {}
+    }
+    if (!o) {
+      mode = 'friend'; sealLbl.innerHTML = 'brew your<br>own ✦';
+      document.getElementById('rcBackFrom').textContent = 'this order got lost ♡';
+      say('hmm, this order got lost'); return;
+    }
+    const k = Math.max(0, DRINKS.findIndex(d => d.id === o.d));
+    current = -1; choose(k, true);
+    topping = TOPPINGS.some(t => t.t === o.t) ? o.t : null; render(true);
+    placed = (o.g || []).filter(g => GEM[g[0]]).map(g => ({ t: g[0], x: +g[1], y: +g[2], r: +g[3] || 0, id: ++seq }));
+    orderNo = String(o.no || '0000').slice(0, 6); orderAt = +o.at || Date.now();
+    fillReceipt();
+    rcTo.value = String(o.to || ''); rcMsg.value = String(o.msg || ''); rcFrom.value = String(o.from || '');
+    for (const el of [rcTo, rcMsg, rcFrom]) { el.readOnly = true; el.placeholder = ''; }
+    document.getElementById('rcBackNo').textContent = 'MATCHA LOVER · ORDER #' + orderNo;
+    document.getElementById('rcBackFrom').textContent = 'from: ' + (o.from || 'a friend');
+    const img = cups[current]; try { await img.decode(); } catch (e) {}
+    draw();
+    say("psst… it's for you ♡");
+  }
+  function openOrder() {
+    mode = 'friend';
+    stage.classList.remove('closed');
+    sealLbl.innerHTML = 'brew one<br>back ✦';
+    dingSound();
+    setTimeout(() => { say('made just for you ♡'); burstAt(256, 260, ['#f49ab0', '#58d156', '#ffffff']); }, 650);
+  }
+  rcpt.addEventListener('click', () => { if (mode === 'friend-closed') openOrder(); });
+
+  // ---- tall screens: one step panel at a time, picked with the tabs ----
+  const tabsEl = document.getElementById('tabs'), tabBtns = [...tabsEl.querySelectorAll('button')];
+  function setTab(t) {
+    if (stage.dataset.tab === t) return;
+    if (t !== 'deco' && brush) setBrush(brush);   // leaving the tray puts the picked compartment down
+    stage.dataset.tab = t;
+    tabBtns.forEach(b => b.setAttribute('aria-selected', b.dataset.t === t));
+  }
+  tabBtns.forEach(b => b.addEventListener('click', () => setTab(b.dataset.t)));
+  tabsEl.addEventListener('keydown', e => {
+    const i = tabBtns.findIndex(b => b.dataset.t === stage.dataset.tab), d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (!d) return;
+    const n = tabBtns[(i + d + tabBtns.length) % tabBtns.length]; setTab(n.dataset.t); n.focus();
+  });
+
+  const om = /^#order-([a-z0-9]{4,16})$/.exec(location.hash);
+  if (om) loadOrder(om[1]);
+  const oc = /^#cup-([a-z2-7]{8,6000})$/.exec(location.hash);
+  if (oc) loadOrder(null, oc[1]);
+
+  undoBtn.addEventListener('click', () => { if (!history.length) return; placed = history.pop(); draw(); SFX.untop(); say('oops, undone'); });
+  clearBtn.addEventListener('click', () => { if (!placed.length) return; snapshot(); placed = []; draw(); SFX.rustle(); say('fresh cup ~'); });
+  // a new drink has a slightly different cup: gems that no longer fit fall off
+  afterChoose = () => {
+    if (!placed.length) return;
+    const keep = placed.filter(g => fitG(g.t, g.x, g.y));
+    if (keep.length !== placed.length) { snapshot(); placed = keep; }
+    draw();
+  };
+  syncButtons();
+
+  // fit the artboard; on wide screens the lace keeps repeating to the edges.
+  // Tall or narrow screens get one of the three portrait layouts from Figma, scaled to fit.
+  const LAYOUTS = { T: [768, 1024], A: [375, 812], B: [320, 640] };
+  let lastW = 0;
+  function fit() {
+    const vw = innerWidth, vh = innerHeight, port = vw < vh || vw < 700;
+    // a phone keyboard opening only shortens the window: keep the layout as it is while typing
+    if (port && vw === lastW && /INPUT|TEXTAREA/.test(document.activeElement && document.activeElement.tagName)) return;
+    lastW = vw;
+    const L = !port ? null : vw >= 600 ? 'T' : vh / vw >= 2.08 ? 'A' : 'B';
+    const [BW, BH] = L ? LAYOUTS[L] : [1440, 1024];
+    const s = Math.min(vw / BW, vh / BH), e = Math.max(0, vw / s - BW);
+    const wasPort = stage.classList.contains('port');
+    stage.classList.toggle('port', port);
+    stage.classList.toggle('flat', port || vw <= 768);
+    for (const k in LAYOUTS) stage.classList.toggle('lay-' + k, k === L);
+    stage.style.setProperty('--s', s);
+    stage.style.setProperty('--e', e + 'px');
+    if (layout !== L) { layout = L; placeDrinks(); }
+    if (wasPort !== port) fitNote();
+    // pattern from Figma: normal piece every 759px starting at -40, flipped piece 367px after each
+    const lk = L ? parseFloat(getComputedStyle(stage).getPropertyValue('--lk')) || 1 : 1;
+    const W = (BW + e) / lk, ee = e / lk, start = -40 - Math.ceil((ee / 2 + 40) / 759) * 759;
+    let html = '';
+    for (let x = start + ee / 2; x < W; x += 759) {
+      html += `<img src="assets/brew/lace.webp" alt="" style="left:${x.toFixed(1)}px">`;
+      html += `<img src="assets/brew/lace-flip.webp" alt="" style="left:${(x + 367).toFixed(1)}px">`;
+    }
+    lace.innerHTML = html;
+  }
+  addEventListener('resize', fit);
+  fit();
+
+
+  // arriving from the first page: wait for the images, then shrink the cream circle away
+  const mlTitle = document.getElementById('mltitle');
+  let flyIn = null;
+  // the title just sits there: no flight from the first page, no write-on
+  try { sessionStorage.removeItem('ml-title'); } catch (e) {}
+  let flyEl = null;
+  if (flyIn) {
+    // same big title the first page left on screen, sitting above the cream cover
+    flyEl = document.createElement('div'); flyEl.className = 'flytitle'; flyEl.setAttribute('aria-hidden', 'true');
+    flyEl.innerHTML = '<span>Matcha</span><span>Lover</span>';
+    const fs0 = flyIn.fs * innerHeight;
+    flyEl.style.fontSize = fs0 + 'px'; flyEl.firstChild.style.marginBottom = (-fs0 * 140 / 148) + 'px';
+    flyEl.style.transform = `translate(${flyIn.x * innerWidth}px, ${flyIn.y * innerHeight}px) translate(-50%, -50%) rotate(-4deg)`;
+    document.body.appendChild(flyEl);
+    mlTitle.style.visibility = 'hidden';
+  }
+  function landTitle() {
+    if (!flyEl) return;
+    const r = mlTitle.getBoundingClientRect(), sc = parseFloat(stage.style.getPropertyValue('--s')) || 1;
+    const x0 = flyIn.x * innerWidth, y0 = flyIn.y * innerHeight, x1 = (r.left + r.right) / 2, y1 = (r.top + r.bottom) / 2;
+    const k = (37 * sc) / (flyIn.fs * innerHeight);
+    const at = (x, y, sc2) => `translate(${x}px, ${y}px) translate(-50%, -50%) rotate(-4deg) scale(${sc2})`;
+    flyEl.animate([
+      { transform: at(x0, y0, 1) },
+      { transform: at(x0 + (x1 - x0) * .45, y0 + (y1 - y0) * .35 - 40, (1 + k) / 2 + .05), offset: .45 },
+      { transform: at(x1, y1, k) }
+    ], { duration: 1050, easing: 'cubic-bezier(.55,0,.25,1)', fill: 'forwards' }).finished.then(() => {
+      mlTitle.style.visibility = ''; flyEl.remove(); flyEl = null;
+      mlTitle.animate([{ transform: 'scale(1.12)' }, { transform: 'scale(1)' }], { duration: 380, easing: 'cubic-bezier(.3,1.5,.5,1)' });
+    });
+  }
+  if (document.documentElement.classList.contains('entering')) {
+    const cover = document.getElementById('cover');
+    cover.style.setProperty('--rr', (Math.hypot(innerWidth, innerHeight) / 2 + 4) + 'px');
+    const ready = Promise.all([...document.images].map(im => im.decode().catch(() => {})));
+    Promise.race([ready, new Promise(r => setTimeout(r, 1200))]).then(() => setTimeout(() => {
+      cover.classList.add('shrink');
+      document.documentElement.classList.remove('entering');
+      landTitle();
+      cover.addEventListener('transitionend', () => cover.remove(), { once: true });
+    }, 150));
+    try { history.replaceState(null, '', location.pathname); } catch (e) {}
+  }
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#rcTo,#rcMsg,#rcFrom').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
