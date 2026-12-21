@@ -523,6 +523,11 @@
     .credit { font-size: 10px; padding: 2px 8px; }
     .tip { padding: 3px 9px 2px; } .tip small { font-size: 8px; } .tip b { font-size: 16px; }
   }
+  .tip.tip-top { position: absolute; left: 218px; top: 112px; translate: calc(-1 * var(--p) / 2) -50%; rotate: -4deg;
+                 padding: 6px 16px 5px; border-width: 2px; border-radius: 18px; }
+  .tip.tip-top small { font-size: 12px; } .tip.tip-top b { font-size: 25px; }
+  .tip.tip-top:hover, .tip.tip-top:focus-visible { rotate: 0deg; translate: calc(-1 * var(--p) / 2) calc(-50% - 2px); }
+  .stage.port .tip-top, .stage:not(.port) ~ .foot .tip { display: none; }
   @media (prefers-reduced-motion: reduce) { .tip { transition: none; } }
 </style>
 </head>
@@ -546,6 +551,7 @@
 
   <div class="rg" id="rgTitle">
     <h1 class="abs mltitle" id="mltitle" aria-label="Matcha Lover"><span>Matcha</span><span>Lover</span></h1>
+    <a class="tip tip-top" href="https://ko-fi.com/tiffuixdesigner" target="_blank" rel="noopener"><small>Like this game?</small><b>Tip the maker ♡</b></a>
   </div>
 
   <div class="rg" id="rgBtn">
