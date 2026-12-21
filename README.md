@@ -28,7 +28,7 @@ Portrait layouts come from the Figma frames *Matcha Lover – 768 / 425 / 375 / 
 
 ## Sharing
 
-On Vercel, the seal saves the order through `api/cup.js` and copies a short link like `https://matcha-bay-one.vercel.app/#c-k3x9qa` (kept for a year).
+On Vercel, the seal saves the order through `api/cup.js` and copies a short link like `https://matchalover.vercel.app/#c-k3x9qa` (kept for a year).
 It needs a Redis store: Vercel → project → **Storage** → Upstash Redis (free plan) → connect to this project, then redeploy. The integration sets `KV_REST_API_URL` and `KV_REST_API_TOKEN`.
 
 Without the store, or inside the claude.ai artifact, the whole order is packed into the link instead (`#cup-…`, base32) — longer, but nothing is stored. Both kinds of links keep working.
