@@ -1412,9 +1412,27 @@
   });
 
   // ================= serve: receipt, note, send =================
-  // where share links point: the claude.ai artifact when the page runs there, otherwise this page's own address (e.g. GitHub Pages)
-  const ARTIFACT_URL = /claude\.ai$|claudeusercontent\.com$/.test(location.hostname) || location.protocol === 'file:'
-    ? 'https://claude.ai/artifact/Cyi4xXYXJDRmm7d8HHvw5b' : location.origin + location.pathname;
+  // where share links point: the claude.ai artifact when the page runs there, otherwise this page's own address (Vercel)
+  const IN_CLAUDE = /claude\.ai$|claudeusercontent\.com$/.test(location.hostname) || location.protocol === 'file:';
+  const ARTIFACT_URL = IN_CLAUDE ? 'https://claude.ai/artifact/Cyi4xXYXJDRmm7d8HHvw5b' : location.origin + location.pathname;
+  // on Vercel the order is saved by /api/cup and the link only carries a short id (#c-k3x9qa);
+  // if that fails (or inside claude.ai, where the page can't reach it) the whole order goes into the link
+  async function shortLink(code) {
+    if (IN_CLAUDE) throw new Error('no api here');
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 5000);
+    try {
+      const r = await fetch('/api/cup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code }), signal: ctl.signal });
+      const j = r.ok ? await r.json() : null;
+      if (!j || !/^[a-z2-9]{4,12}$/.test(j.id || '')) throw new Error('no id');
+      return ARTIFACT_URL + '#c-' + j.id;
+    } finally { clearTimeout(timer); }
+  }
+  async function fetchShort(id) {
+    const r = await fetch('/api/cup?id=' + encodeURIComponent(id));
+    const j = r.ok ? await r.json() : null;
+    if (!j || typeof j.code !== 'string') throw new Error('not found');
+    return j.code;
+  }
   const rcItems = document.getElementById('rcItems'), rcMeta = document.getElementById('rcMeta');
   const rcTo = document.getElementById('rcTo'), rcMsg = document.getElementById('rcMsg'), rcFrom = document.getElementById('rcFrom');
   const rcCount = document.getElementById('rcCount'), sealBtn = document.getElementById('sealBtn'), sealLbl = document.getElementById('sealLbl');
@@ -1517,10 +1535,18 @@
       g: placed.map(g => [g.t, g.x, g.y, g.r || 0]),
       to: rcTo.value.trim().slice(0, 20), msg: rcMsg.value.slice(0, 80), from: rcFrom.value.trim().slice(0, 20),
     };
-    const link = ARTIFACT_URL + '#cup-' + packOrder(order);
-    // copy while the click still counts as the person's own action
+    const code = packOrder(order), longLink = ARTIFACT_URL + '#cup-' + code;
+    const linkP = shortLink(code).catch(() => longLink);
+    // copy while the click still counts as the person's own action: a ClipboardItem can take the link
+    // as a promise, so the copy starts now and fills in when the short link arrives (Safari needs this)
     let copied = false;
-    try { await navigator.clipboard.writeText(link); copied = true; } catch (e) {}
+    try {
+      if (!window.ClipboardItem) throw new Error('old browser');
+      await navigator.clipboard.write([new ClipboardItem({ 'text/plain': linkP.then(t => new Blob([t], { type: 'text/plain' })) })]);
+      copied = true;
+    } catch (e) {}
+    const link = await linkP;
+    if (!copied) try { await navigator.clipboard.writeText(link); copied = true; } catch (e) {}
     sentId = 'sent';
     showToast(copied ? 'link copied! ✦' : 'here is your link ✦', copied ? 'paste it to your friend' : link, !copied);
     say("aww, they'll love it ♡");
@@ -1564,13 +1590,14 @@
   }
 
   // ---- a friend opens a shared order: #order-<id> ----
-  async function loadOrder(id, packed) {
+  async function loadOrder(id, packed, shortId) {
     mode = 'friend-closed';
     stage.classList.add('instant', 'serving', 'friend', 'closed');
     sealLbl.innerHTML = 'open<br>me ♡';
     requestAnimationFrame(() => requestAnimationFrame(() => stage.classList.remove('instant')));
     say('psst… one sec ♡');
     let o = null;
+    if (shortId) { try { packed = await fetchShort(shortId); } catch (e) {} }   // short links: fetch the packed order first
     if (packed) { try { o = unpackOrder(packed); } catch (e) {} }   // new links carry the order themselves
     else {                                                            // older links point at a saved order
       const db = await dbP;
@@ -1623,6 +1650,8 @@
   if (om) loadOrder(om[1]);
   const oc = /^#cup-([a-z2-7]{8,6000})$/.exec(location.hash);
   if (oc) loadOrder(null, oc[1]);
+  const os = /^#c-([a-z2-9]{4,12})$/.exec(location.hash);
+  if (os) loadOrder(null, null, os[1]);
 
   undoBtn.addEventListener('click', () => { if (!history.length) return; placed = history.pop(); draw(); SFX.untop(); say('oops, undone'); });
   clearBtn.addEventListener('click', () => { if (!placed.length) return; snapshot(); placed = []; draw(); SFX.rustle(); say('fresh cup ~'); });

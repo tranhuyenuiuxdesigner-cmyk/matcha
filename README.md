@@ -28,7 +28,10 @@ Portrait layouts come from the Figma frames *Matcha Lover – 768 / 425 / 375 / 
 
 ## Sharing
 
-The whole order — drink, topping, every gem, the note — is packed into the link (`#cup-…`, base32), so nothing is stored and the friend doesn't need to sign in. Links point to the claude.ai artifact when the page runs there, otherwise to the page's own address (e.g. the Vercel site).
+On Vercel, the seal saves the order through `api/cup.js` and copies a short link like `https://matcha-bay-one.vercel.app/#c-k3x9qa` (kept for a year).
+It needs a Redis store: Vercel → project → **Storage** → Upstash Redis (free plan) → connect to this project, then redeploy. The integration sets `KV_REST_API_URL` and `KV_REST_API_TOKEN`.
+
+Without the store, or inside the claude.ai artifact, the whole order is packed into the link instead (`#cup-…`, base32) — longer, but nothing is stored. Both kinds of links keep working.
 
 ## Sound
 
@@ -38,4 +41,5 @@ Little sound effects are synthesized with Web Audio (no audio files): water drop
 
 - `index.html` — the whole app (markup, styles, script)
 - `brew.html` — old address, forwards to `index.html`
+- `api/cup.js` — Vercel function that saves and reads short share links
 - `assets/` — fonts (Beth Ellen, Gamja Flower, Courier Prime) and images (`assets/brew/`)
