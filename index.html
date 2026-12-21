@@ -530,11 +530,13 @@
   .stage.port .tip-top, .stage:not(.port) ~ .foot .tip { display: none; }
   @media (prefers-reduced-motion: reduce) { .tip { transition: none; } }
 </style>
-<!-- Vercel Web Analytics: only on the Vercel site, not inside Claude -->
+<!-- Vercel Web Analytics + Umami: only on the Vercel site, not inside Claude -->
 <script>
   if (/\.vercel\.app$/.test(location.hostname)) {
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
     var vs = document.createElement('script'); vs.defer = true; vs.src = '/_vercel/insights/script.js'; document.head.appendChild(vs);
+    var us = document.createElement('script'); us.defer = true; us.src = 'https://cloud.umami.is/script.js';
+    us.setAttribute('data-website-id', '16e08e74-9974-48da-aae2-161cafff855d'); document.head.appendChild(us);
   }
 </script>
 </head>
@@ -558,7 +560,7 @@
 
   <div class="rg" id="rgTitle">
     <h1 class="abs mltitle" id="mltitle" aria-label="Matcha Lover"><span>Matcha</span><span>Lover</span></h1>
-    <a class="tip tip-top" href="https://ko-fi.com/tiffuixdesigner" target="_blank" rel="noopener"><small>Like this game?</small><b>Tip the maker ♡</b></a>
+    <a class="tip tip-top" href="https://ko-fi.com/tiffuixdesigner" target="_blank" rel="noopener" data-track="tip_maker_click"><small>Like this game?</small><b>Tip the maker ♡</b></a>
   </div>
 
   <div class="rg" id="rgBtn">
@@ -659,7 +661,7 @@
   </nav>
  </div>
 </main>
-<div class="foot"><p class="credit">made by <a href="https://tetta.space/" target="_blank" rel="noopener">Tetta Team</a> x <a href="https://x.com/tiffuixdesigner" target="_blank" rel="noopener">Tiff</a></p><a class="tip" href="https://ko-fi.com/tiffuixdesigner" target="_blank" rel="noopener"><small>Like this game?</small><b>Tip the maker ♡</b></a></div>
+<div class="foot"><p class="credit">made by <a href="https://tetta.space/" target="_blank" rel="noopener" data-track="click_link_tetta">Tetta Team</a> x <a href="https://x.com/tiffuixdesigner" target="_blank" rel="noopener" data-track="click_link_tiff">Tiff</a></p><a class="tip" href="https://ko-fi.com/tiffuixdesigner" target="_blank" rel="noopener" data-track="tip_maker_click"><small>Like this game?</small><b>Tip the maker ♡</b></a></div>
 
 <script>
 {
@@ -1564,6 +1566,12 @@
   }
   function makeId() { const a = 'abcdefghijkmnpqrstuvwxyz23456789'; let s = ''; for (let i = 0; i < 8; i++) s += a[Math.floor(Math.random() * a.length)]; return s; }
 
+  // Umami events: a blocked or missing script (ad blockers, inside Claude) never breaks the game
+  function track(name, data) { try { window.umami?.track(name, data); } catch (e) {} }
+  document.addEventListener('click', e => {
+    const a = e.target.closest && e.target.closest('[data-track]');
+    if (a) track(a.dataset.track, a.classList.contains('tip') ? { where: a.classList.contains('tip-top') ? 'header' : 'footer' } : undefined);
+  });
   sealBtn.addEventListener('click', async () => {
     if (mode === 'friend-closed') return openOrder();
     if (mode === 'friend') { backToBrew('your turn! ♡'); return; }
@@ -1593,6 +1601,7 @@
     const link = await linkP;
     if (!copied) try { await navigator.clipboard.writeText(link); copied = true; } catch (e) {}
     sentId = 'sent';
+    track('share_link_copy', { copied, short: link.indexOf('#c-') > 0, drink: DRINKS[current].id, topping: topping || 'none', gems: placed.length });
     showToast(copied ? 'link copied! ✦' : 'here is your link ✦', copied ? 'paste it to your friend' : link, !copied);
     say("aww, they'll love it ♡");
     burstAt(256, 300, ['#f49ab0', '#e5788c', '#ffffff']);
