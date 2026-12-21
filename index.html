@@ -506,12 +506,24 @@
     .select { transition: opacity .3s ease !important; }
     .bigcup .hov { transition: none !important; transform: none !important; }
   }
-  .credit { position: fixed; left: 50%; bottom: max(6px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 50;
-            font-family: "Courier Prime", monospace; font-size: 11px; letter-spacing: .02em; color: #8a6a72; white-space: nowrap;
+  .foot { position: fixed; left: 50%; bottom: max(6px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 50;
+          display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+  .credit { font-family: "Courier Prime", monospace; font-size: 11px; letter-spacing: .02em; color: #8a6a72;
             background: rgba(255,250,246,.78); padding: 3px 10px; border-radius: 999px; box-shadow: 0 1px 4px rgba(120,80,90,.1); }
   .credit a { color: #e0609a; text-decoration: none; font-weight: 700; }
   .credit a:hover { text-decoration: underline; }
-  @media (max-width: 480px) { .credit { font-size: 10px; padding: 2px 8px; bottom: max(4px, env(safe-area-inset-bottom)); } }
+  .tip { display: flex; flex-direction: column; align-items: center; text-decoration: none; line-height: 1;
+         background: #fffaf6; border: 1.5px dashed #f2a3c3; border-radius: 14px; padding: 4px 12px 3px;
+         box-shadow: 0 2px 6px rgba(120,80,90,.12); rotate: -2deg; transition: rotate .2s, translate .2s; }
+  .tip small { font-family: "Courier Prime", monospace; font-size: 9px; color: #8a6a72; letter-spacing: .02em; }
+  .tip b { font-family: "Gamja Flower", cursive; font-weight: 400; font-size: 18px; color: #e0609a; margin-top: 1px; }
+  .tip:hover, .tip:focus-visible { rotate: 0deg; translate: 0 -2px; }
+  @media (max-width: 480px) {
+    .foot { gap: 8px; bottom: max(4px, env(safe-area-inset-bottom)); }
+    .credit { font-size: 10px; padding: 2px 8px; }
+    .tip { padding: 3px 9px 2px; } .tip small { font-size: 8px; } .tip b { font-size: 16px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .tip { transition: none; } }
 </style>
 </head>
 <body>
@@ -634,7 +646,7 @@
   </nav>
  </div>
 </main>
-<p class="credit">made by <a href="https://tetta.space/" target="_blank" rel="noopener">Tetta Team</a> x <a href="https://x.com/tiffuixdesigner" target="_blank" rel="noopener">Tiff</a></p>
+<div class="foot"><p class="credit">made by <a href="https://tetta.space/" target="_blank" rel="noopener">Tetta Team</a> x <a href="https://x.com/tiffuixdesigner" target="_blank" rel="noopener">Tiff</a></p><a class="tip" href="https://ko-fi.com/tiffuixdesigner" target="_blank" rel="noopener"><small>Like this game?</small><b>Tip the maker ♡</b></a></div>
 
 <script>
 {
@@ -1695,7 +1707,7 @@
     lastW = vw;
     const L = !port ? null : vw >= 600 ? 'T' : vh / vw >= 2.08 ? 'A' : 'B';
     const [BW, BH] = L ? LAYOUTS[L] : [1440, 1024];
-    const s = Math.min(vw / BW, (vh - (port ? 22 : 0)) / BH), e = Math.max(0, vw / s - BW);
+    const s = Math.min(vw / BW, (vh - (port ? 46 : 0)) / BH), e = Math.max(0, vw / s - BW);
     const wasPort = stage.classList.contains('port');
     stage.classList.toggle('port', port);
     stage.classList.toggle('flat', port || vw <= 768);
